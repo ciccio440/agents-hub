@@ -1,0 +1,6 @@
+node_modules/
+.env
+data/
+public/icons/
+*.log
+.DS_Store

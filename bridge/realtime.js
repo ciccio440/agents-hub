@@ -1,0 +1,171 @@
+import { WebSocket, WebSocketServer } from 'ws';
+import { validSession, getSession } from './auth.js';
+import { store } from './store.js';
+import { queue, withRetry } from './queue.js';
+import { streamChat, ERROR_MESSAGES } from './nim.js';
+import { sendPush } from './push.js';
+import { handleVoiceMessage } from './voice.js';
+import { config, pushEnabled } from './config.js';
+
+const clients = new Set();
+
+export function broadcast(message) {
+  const data = JSON.stringify(message);
+  for (const client of clients) {
+    if (client.readyState === WebSocket.OPEN) client.send(data);
+  }
+}
+
+export function setAgentState(agentId, state) {
+  broadcast({ type: 'agent:state', agentId, state });
+}
+
+/** Notifica proattiva: l'agente si alza e cerca l'utente ("!"). */
+export async function raiseNotice(agentId, message, { kind = 'notice' } = {}) {
+  const agent = store.getAgent(agentId);
+  setAgentState(agentId, 'alert');
+  broadcast({ type: 'notice', agentId, message, kind });
+  await sendPush({
+    title: agent ? `[${agent.name}]` : '[HUB]',
+    body: message,
+    agentId,
+    tag: `agent-${agentId}`,
+  });
+}
+
+function buildMessages(agent, history) {
+  const system = [
+    `Sei "${agent.name}", un agente del mio ufficio.`,
+    agent.role ? `Ruolo: ${agent.role}.` : '',
+    agent.tasks ? `Compiti: ${agent.tasks}.` : '',
+    'Rispondi in italiano, in modo breve e concreto.',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return [{ role: 'system', content: system }, ...history.map((m) => ({ role: m.role, content: m.content }))];
+}
+
+async function handleChat(socket, { agentId, message }) {
+  const agent = store.getAgent(agentId);
+  if (!agent) {
+    socket.send(JSON.stringify({ type: 'error', agentId, error: { kind: 'unknown', message: 'Agente sconosciuto.' } }));
+    return;
+  }
+  const text = String(message || '').trim();
+  if (!text) return;
+
+  store.addMessage(agentId, 'user', text);
+  setAgentState(agentId, 'thinking');
+  broadcast({ type: 'chat:user', agentId, message: text });
+
+  const history = store.getHistory(agentId).slice(-20);
+  const messages = buildMessages(agent, history);
+
+  try {
+    const full = await queue.run(() =>
+      withRetry(
+        () =>
+          streamChat({
+            model: agent.model || undefined,
+            messages,
+            onDelta: (delta) => broadcast({ type: 'chat:delta', agentId, delta }),
+          }),
+        {
+          attempts: 3,
+          onRetry: ({ attempt, delay }) => broadcast({ type: 'chat:retry', agentId, attempt, delay }),
+        },
+      ),
+    );
+
+    store.addMessage(agentId, 'assistant', full);
+    broadcast({ type: 'chat:done', agentId, message: full });
+    setAgentState(agentId, 'speaking');
+    setTimeout(() => setAgentState(agentId, 'idle'), 2500);
+  } catch (error) {
+    const kind = error.kind || 'unknown';
+    const payload = {
+      kind,
+      message: error.message || ERROR_MESSAGES[kind] || ERROR_MESSAGES.unknown,
+      retryable: Boolean(error.retryable),
+    };
+    store.addError({
+      at: Date.now(),
+      agentId,
+      agentName: agent.name,
+      kind,
+      message: payload.message,
+    });
+    broadcast({ type: 'error', agentId, error: payload });
+    await raiseNotice(agentId, payload.message, { kind });
+  }
+}
+
+function handleMessage(socket, raw) {
+  let message;
+  try {
+    message = JSON.parse(raw.toString());
+  } catch {
+    return;
+  }
+  const { type } = message;
+
+  if (type === 'ping') {
+    socket.send(JSON.stringify({ type: 'pong' }));
+    return;
+  }
+  if (type === 'chat') {
+    handleChat(socket, message);
+    return;
+  }
+  if (type === 'agent:state') {
+    setAgentState(message.agentId, message.state);
+    return;
+  }
+  if (type === 'agent:model') {
+    const agent = store.getAgent(message.agentId);
+    if (agent) {
+      store.updateAgent(agent.id, { model: String(message.model || '').slice(0, 80) });
+      broadcast({ type: 'agents', agents: store.getAgents() });
+    }
+    return;
+  }
+  if (type?.startsWith('voice:')) {
+    // Hook voce: il protocollo esiste, STT/TTS non sono implementati.
+    broadcast({ type: 'voice:ack', ...handleVoiceMessage(message) });
+  }
+}
+
+/** Collega il WebSocket al server HTTP (path /ws, sessione cookie obbligatoria). */
+export function attachRealtime(server) {
+  const wss = new WebSocketServer({ noServer: true });
+
+  server.on('upgrade', (req, socket, head) => {
+    const path = (req.url || '').split('?')[0];
+    if (path !== '/ws') {
+      socket.destroy();
+      return;
+    }
+    if (!validSession(getSession(req))) {
+      socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+    wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+  });
+
+  wss.on('connection', (socket) => {
+    clients.add(socket);
+    socket.send(
+      JSON.stringify({
+        type: 'hello',
+        agents: store.getAgents(),
+        push: { enabled: pushEnabled, publicKey: config.push.publicKey },
+      }),
+    );
+    socket.on('message', (raw) => handleMessage(socket, raw));
+    socket.on('close', () => clients.delete(socket));
+    socket.on('error', () => clients.delete(socket));
+  });
+
+  return wss;
+}

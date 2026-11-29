@@ -1,0 +1,188 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { config, pushEnabled } from './config.js';
+import { createSession, clearCookie, getSession, validSession, sessionCookie, tokenMatches } from './auth.js';
+import { store, newAgent } from './store.js';
+import { attachRealtime, broadcast } from './realtime.js';
+import { sendPush } from './push.js';
+import { ensureIcons } from './icons.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PUBLIC_DIR = path.join(ROOT, 'public');
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
+function json(res, status, body, headers = {}) {
+  const payload = JSON.stringify(body);
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    ...headers,
+  });
+  res.end(payload);
+}
+
+function readBody(req, limit = 256 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > limit) {
+        reject(new Error('body too large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      try {
+        resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {});
+      } catch {
+        reject(new Error('invalid json'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function serveStatic(req, res, pathname) {
+  let relative = decodeURIComponent(pathname);
+  if (relative.endsWith('/')) relative += 'index.html';
+  const file = path.resolve(PUBLIC_DIR, `.${relative}`);
+  if (!file.startsWith(PUBLIC_DIR)) {
+    res.writeHead(403).end('forbidden');
+    return;
+  }
+  fs.readFile(file, (error, data) => {
+    if (error) {
+      res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('404');
+      return;
+    }
+    const ext = path.extname(file).toLowerCase();
+    const noCache = ext === '.html' || file.endsWith('sw.js');
+    res.writeHead(200, {
+      'content-type': MIME[ext] || 'application/octet-stream',
+      'cache-control': noCache ? 'no-cache' : 'public, max-age=60',
+    });
+    res.end(data);
+  });
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+  const { pathname } = url;
+
+  if (!pathname.startsWith('/api/')) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405).end('method not allowed');
+      return;
+    }
+    serveStatic(req, res, pathname);
+    return;
+  }
+
+  const authenticated = validSession(getSession(req));
+
+  try {
+    if (pathname === '/api/login' && req.method === 'POST') {
+      const body = await readBody(req);
+      if (!tokenMatches(body.token)) {
+        json(res, 401, { ok: false, message: 'Token non valido.' });
+        return;
+      }
+      json(res, 200, { ok: true }, { 'set-cookie': sessionCookie(createSession(), req) });
+      return;
+    }
+
+    if (pathname === '/api/logout' && req.method === 'POST') {
+      json(res, 200, { ok: true }, { 'set-cookie': clearCookie(req) });
+      return;
+    }
+
+    if (!authenticated) {
+      json(res, 401, { ok: false, message: 'Autenticazione richiesta.' });
+      return;
+    }
+
+    if (pathname === '/api/state' && req.method === 'GET') {
+      json(res, 200, {
+        agents: store.getAgents(),
+        errors: store.getErrors().slice(0, 50),
+        push: { enabled: pushEnabled, publicKey: config.push.publicKey },
+        model: config.nim.defaultModel,
+      });
+      return;
+    }
+
+    if (pathname === '/api/agents' && req.method === 'POST') {
+      const body = await readBody(req);
+      if (!String(body.name || '').trim()) {
+        json(res, 400, { ok: false, message: 'Nome agente obbligatorio.' });
+        return;
+      }
+      const agent = newAgent(body);
+      store.addAgent(agent);
+      broadcast({ type: 'agents', agents: store.getAgents() });
+      json(res, 200, { ok: true, agent });
+      return;
+    }
+
+    if (pathname === '/api/history' && req.method === 'GET') {
+      const agentId = url.searchParams.get('agent') || '';
+      json(res, 200, { messages: store.getHistory(agentId) });
+      return;
+    }
+
+    if (pathname === '/api/errors' && req.method === 'GET') {
+      json(res, 200, { errors: store.getErrors() });
+      return;
+    }
+
+    if (pathname === '/api/push/subscribe' && req.method === 'POST') {
+      const body = await readBody(req);
+      if (!body?.endpoint) {
+        json(res, 400, { ok: false, message: 'Subscription non valida.' });
+        return;
+      }
+      store.addSubscription(body);
+      json(res, 200, { ok: true });
+      return;
+    }
+
+    if (pathname === '/api/push/unsubscribe' && req.method === 'POST') {
+      const body = await readBody(req);
+      if (body?.endpoint) store.removeSubscription(body.endpoint);
+      json(res, 200, { ok: true });
+      return;
+    }
+
+    json(res, 404, { ok: false, message: 'Endpoint sconosciuto.' });
+  } catch (error) {
+    json(res, 400, { ok: false, message: error.message || 'Richiesta non valida.' });
+  }
+});
+
+ensureIcons();
+attachRealtime(server);
+
+server.listen(config.port, config.host, () => {
+  console.log(`[HUB] bridge in ascolto su http://localhost:${config.port}`);
+  console.log(`[HUB] agenti: ${store.getAgents().length} · push: ${pushEnabled ? 'attiva' : 'disattivata (VAPID mancanti)'}`);
+  console.log(`[HUB] nvidia api key: ${config.nim.apiKey ? 'presente' : 'MANCANTE in .env'} · modello: ${config.nim.defaultModel}`);
+  if (config.accessTokenGenerated) {
+    console.log(`[HUB] token di accesso generato per questa sessione: ${config.accessToken}`);
+  }
+});
