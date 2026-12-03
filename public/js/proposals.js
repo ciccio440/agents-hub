@@ -50,7 +50,7 @@ export function renderProposalCard() {
   const card = document.getElementById('proposal-card');
   const agent = agentById(agentId);
   const p = agentId && proposalFor(agentId);
-  document.getElementById('btn-propose').disabled = Boolean(openProposalOf(agentId));
+  document.getElementById('btn-propose').disabled = !agent?.project || Boolean(openProposalOf(agentId));
   if (!p) {
     card.hidden = true;
     return;

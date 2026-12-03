@@ -31,6 +31,7 @@ export const api = {
   errors: () => request('/api/errors'),
   fs: (path) => request(`/api/fs${path ? `?path=${encodeURIComponent(path)}` : ''}`),
   setProject: (id, project) => request(`/api/agents/${encodeURIComponent(id)}`, { method: 'PATCH', body: { project } }),
+  setJob: (id, job) => request(`/api/agents/${encodeURIComponent(id)}`, { method: 'PATCH', body: { job } }),
   /** PCM Int16 16 kHz -> { text }. */
   stt: async (pcm) => {
     const response = await fetch('/api/stt', { method: 'POST', credentials: 'same-origin', body: pcm });

@@ -58,6 +58,7 @@ function applyState(data) {
     office?.setAgents(data.agents);
     roster?.setAgents(data.agents);
   }
+  if (data.jobs) state.jobs = data.jobs;
   if (data.proposals) state.proposals = data.proposals;
   if (data.agents || data.proposals) {
     applyProposals();

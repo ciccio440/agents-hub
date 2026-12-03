@@ -6,6 +6,7 @@ export const state = {
   models: [],
   model: '',
   agentStates: {}, // ultimo stato omino per agente (idle, listening, thinking, alert...)
+  jobs: [], // mestieri tra cui scegliere (id, label)
   proposals: [], // ultime proposte (aperte, in corso, finite) di tutti gli agenti
 };
 

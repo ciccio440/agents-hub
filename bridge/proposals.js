@@ -4,30 +4,17 @@ import { store } from './store.js';
 import { streamChat } from './nim.js';
 import { proposalLane, withRetry } from './queue.js';
 import { projectContext } from './projects.js';
+import { jobById } from './jobs.js';
 
 const EFFORTS = ['piccolo', 'medio', 'grande'];
 const OPEN = new Set(['pending', 'discussed']);
 
 export function buildProposalMessages(agent, context, discardedTitles = []) {
   const avoid = discardedTitles.length ? `\n\nIdee gia' scartate, non riproporle:\n- ${discardedTitles.join('\n- ')}` : '';
-  if (!context) {
-    // Senza progetto: un'idea libera, nata dal ruolo e dai compiti. Si discute in chat, non si realizza.
-    const free = [
-      `Sei "${agent.name}", un agente del mio ufficio.`,
-      agent.role ? `Ruolo: ${agent.role}.` : '',
-      agent.tasks ? `Compiti: ${agent.tasks}.` : '',
-      "Non hai un progetto assegnato: tocca a te avere un'idea utile per me, nel tuo ruolo, da raccontarmi e discutere insieme.",
-      'Rispondi SOLO con un oggetto JSON, senza altro testo:',
-      '{"title": "titolo breve", "why": "l\'idea e perche\' ti sembra utile, 2-3 frasi", "effort": "piccolo|medio|grande"}',
-      'Scrivi in italiano.',
-    ].filter(Boolean).join(' ');
-    return [
-      { role: 'system', content: free },
-      { role: 'user', content: `Proponi la tua idea di oggi.${avoid}` },
-    ];
-  }
+  const job = jobById(agent.job);
   const system = [
     `Sei "${agent.name}", un agente del mio ufficio.`,
+    job ? `Mestiere: ${job.label}. ${job.brief}` : '',
     agent.role ? `Ruolo: ${agent.role}.` : '',
     agent.tasks ? `Compiti: ${agent.tasks}.` : '',
     'Leggi il riassunto del progetto e proponi UNA sola idea concreta da aggiungere o migliorare, adatta al tuo ruolo.',
@@ -42,7 +29,7 @@ export function buildProposalMessages(agent, context, discardedTitles = []) {
 }
 
 /** Primo oggetto JSON nel testo -> proposta valida, oppure null. */
-export function parseProposal(text, { free = false } = {}) {
+export function parseProposal(text) {
   const source = String(text || '');
   const start = source.indexOf('{');
   if (start === -1) return null;
@@ -55,7 +42,7 @@ export function parseProposal(text, { free = false } = {}) {
     }
     const title = String(data?.title || '').trim();
     const prompt = String(data?.prompt || '').trim();
-    if (!title || (!prompt && !free)) return null;
+    if (!title || !prompt) return null;
     return {
       title: title.slice(0, 80),
       why: String(data.why || '').trim().slice(0, 400),
@@ -75,11 +62,11 @@ export function hasOpenProposal(agentId) {
 export function generateProposal(agent) {
   return proposalLane.run(async () => {
     const discarded = store.getProposals().filter((p) => p.agentId === agent.id && p.status === 'discarded').slice(0, 10).map((p) => p.title);
-    const messages = buildProposalMessages(agent, agent.project ? projectContext(agent.project) : '', discarded);
+    const messages = buildProposalMessages(agent, projectContext(agent.project), discarded);
     let parsed = null;
     try {
       const text = await withRetry(() => streamChat({ model: agent.model || undefined, messages, timeoutMs: 180000 }), { attempts: 3 });
-      parsed = parseProposal(text, { free: !agent.project });
+      parsed = parseProposal(text);
       if (!parsed) throw Object.assign(new Error('Il modello non ha restituito una proposta valida (JSON).'), { kind: 'unknown' });
     } catch (error) {
       store.addError({ at: Date.now(), agentId: agent.id, agentName: agent.name, kind: error.kind || 'unknown', message: `Proposta: ${error.message}` });

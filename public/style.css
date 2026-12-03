@@ -779,6 +779,16 @@ svg .dot-red {
   padding-left: 4px;
 }
 
+.job-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-left: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 .project-note {
   margin: 0;
   padding-left: 4px;

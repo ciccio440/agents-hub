@@ -195,7 +195,7 @@ export function createOffice(canvas, { onSelect } = {}) {
     last = now;
     if (canvas.clientWidth !== cam.W || canvas.clientHeight !== cam.H) resize();
     if (spring) {
-      spring.t = Math.min(1, spring.t + dt / 1.6);
+      spring.t = Math.min(1, spring.t + dt / 2.2);
       const k = spring.t * spring.t * (3 - 2 * spring.t); // parte e arriva piano
       cam.yaw = lerp(spring.yaw, cam.rest.yaw, k);
       cam.pitch = lerp(spring.pitch, cam.rest.pitch, k);

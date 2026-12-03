@@ -26,14 +26,14 @@ test('dueAgents rispetta progetto, proposte aperte e 6 ore', () => {
     { agentId: 'd', status: 'done', createdAt: now - (6 * H - 60000) },
     { agentId: 'e', status: 'discarded', createdAt: now - 6 * H },
   ];
-  assert.deepEqual(dueAgents(agents, proposals, new Date(now)).map((a) => a.id), ['a', 'b', 'e']);
+  assert.deepEqual(dueAgents(agents, proposals, new Date(now)).map((a) => a.id), ['a', 'e']);
   assert.deepEqual(dueAgents(agents, proposals, at(23, 30)), []);
-  assert.deepEqual(dueAgents(agents, proposals, new Date(now), new Set(['a'])).map((a) => a.id), ['b', 'e']);
+  assert.deepEqual(dueAgents(agents, proposals, new Date(now), new Set(['a'])).map((a) => a.id), ['e']);
 });
 
 test("dueAgents aspetta un'ora dopo un tentativo fallito", () => {
   const now = at(12);
   const tries = new Map([['a', now.getTime() - 30 * 60000], ['b', now.getTime() - 61 * 60000]]);
-  const agents = [{ id: 'a', project: 'D:/x' }, { id: 'b', project: '' }];
+  const agents = [{ id: 'a', project: 'D:/x' }, { id: 'b', project: 'D:/y' }];
   assert.deepEqual(dueAgents(agents, [], now, new Set(), tries).map((a) => a.id), ['b']);
 });

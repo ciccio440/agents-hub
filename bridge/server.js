@@ -12,6 +12,7 @@ import { fetchChatModels } from './models.js';
 import { transcribe, MAX_AUDIO_BYTES } from './stt.js';
 import { listDirs, insideRoot } from './projects.js';
 import { startScheduler, visibleProposals } from './scheduler.js';
+import { JOBS, jobById } from './jobs.js';
 import { resumeRuns } from './executor.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -133,6 +134,7 @@ const server = http.createServer(async (req, res) => {
         agents: store.getAgents(),
         errors: store.getErrors().slice(0, 50),
         proposals: visibleProposals(),
+        jobs: JOBS.map(({ id, label }) => ({ id, label })),
         push: { enabled: pushEnabled, publicKey: config.push.publicKey },
         model: config.nim.defaultModel,
       });
@@ -176,12 +178,24 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const body = await readBody(req, 4096);
-      const project = String(body.project || '');
-      if (project && (!config.projectsRoot || !insideRoot(config.projectsRoot, project) || !fs.existsSync(project))) {
-        json(res, 403, { ok: false, message: 'Cartella non valida o fuori da PROJECTS_ROOT.' });
-        return;
+      const changes = {};
+      if ('project' in body) {
+        const project = String(body.project || '');
+        if (project && (!config.projectsRoot || !insideRoot(config.projectsRoot, project) || !fs.existsSync(project))) {
+          json(res, 403, { ok: false, message: 'Cartella non valida o fuori da PROJECTS_ROOT.' });
+          return;
+        }
+        changes.project = project ? path.resolve(project) : '';
       }
-      store.updateAgent(agent.id, { project: project ? path.resolve(project) : '' });
+      if ('job' in body) {
+        const job = String(body.job || '');
+        if (job && !jobById(job)) {
+          json(res, 400, { ok: false, message: 'Mestiere sconosciuto.' });
+          return;
+        }
+        changes.job = job;
+      }
+      store.updateAgent(agent.id, changes);
       broadcast({ type: 'agents', agents: store.getAgents() });
       json(res, 200, { ok: true, agent: store.getAgent(agent.id) });
       return;

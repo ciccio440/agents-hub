@@ -1,6 +1,6 @@
 // Progetto dell'agente: riga nella chat e vista per sfogliare le cartelle del PC.
 import { api } from './api.js';
-import { agentById } from './state.js';
+import { agentById, state } from './state.js';
 import { showView, openChat } from './chat.js';
 import { setDots } from './dots.js';
 
@@ -11,7 +11,13 @@ const baseName = (p) => String(p || '').replace(/[\\/]+$/, '').split(/[\\/]/).po
 
 export function renderProjectRow(id) {
   const agent = agentById(id);
-  document.getElementById('project-name').textContent = agent?.project ? `Progetto: ${baseName(agent.project)}` : 'Nessun progetto';
+  document.getElementById('project-name').textContent = agent?.project ? `Progetto: ${baseName(agent.project)}` : 'Nessun progetto: non propone nulla';
+  // Il mestiere si sceglie dopo il progetto.
+  const row = document.getElementById('job-row');
+  const select = document.getElementById('job-select');
+  row.hidden = !agent?.project;
+  select.replaceChildren(new Option('Nessuno: usa ruolo e compiti', ''), ...state.jobs.map((job) => new Option(job.label, job.id)));
+  select.value = agent?.job || '';
 }
 
 async function show(path) {
@@ -75,6 +81,7 @@ export function initProjects() {
     show(agent.project || '');
   });
   document.getElementById('dir-pick').addEventListener('click', () => current && pick(current));
+  document.getElementById('job-select').addEventListener('change', (e) => api.setJob(agentId, e.target.value).catch(() => {}));
   document.getElementById('dir-clear').addEventListener('click', () => pick(''));
 }
 
