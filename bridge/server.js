@@ -11,6 +11,7 @@ import { ensureIcons } from './icons.js';
 import { fetchChatModels } from './models.js';
 import { transcribe, MAX_AUDIO_BYTES } from './stt.js';
 import { listDirs, insideRoot } from './projects.js';
+import { startScheduler } from './scheduler.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -275,6 +276,7 @@ ensureIcons();
 attachRealtime(server);
 
 server.listen(config.port, config.host, () => {
+  startScheduler();
   console.log(`[HUB] bridge in ascolto su http://localhost:${config.port}`);
   console.log(`[HUB] agenti: ${store.getAgents().length} · push: ${pushEnabled ? 'attiva' : 'disattivata (VAPID mancanti)'}`);
   console.log(`[HUB] nvidia api key: ${config.nim.apiKey ? 'presente' : 'MANCANTE in .env'} · modello: ${config.nim.defaultModel}`);

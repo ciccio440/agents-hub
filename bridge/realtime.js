@@ -6,6 +6,7 @@ import { streamChat, ERROR_MESSAGES } from './nim.js';
 import { sendPush } from './push.js';
 import { handleVoiceMessage } from './voice.js';
 import { config, pushEnabled } from './config.js';
+import { proposeNow, visibleProposals } from './scheduler.js';
 
 const clients = new Set();
 
@@ -153,6 +154,10 @@ function handleMessage(socket, raw) {
     setAgentState(message.agentId, message.state);
     return;
   }
+  if (type === 'proposal:now') {
+    socket.send(JSON.stringify({ type: 'proposal:now', agentId: message.agentId, result: proposeNow(message.agentId) }));
+    return;
+  }
   if (type === 'agent:model') {
     const agent = store.getAgent(message.agentId);
     if (agent) {
@@ -191,6 +196,7 @@ export function attachRealtime(server) {
       JSON.stringify({
         type: 'hello',
         agents: store.getAgents(),
+        proposals: visibleProposals(),
         push: { enabled: pushEnabled, publicKey: config.push.publicKey },
       }),
     );

@@ -1,0 +1,69 @@
+// Proposte autonome: ogni 6 ore per agente con progetto, mai di notte,
+// al massimo una aperta per agente (la concorrenza la limita proposalLane).
+import { store } from './store.js';
+import { generateProposal, hasOpenProposal } from './proposals.js';
+import { broadcast, setAgentState } from './realtime.js';
+import { notifyProposal } from './notify.js';
+
+const EVERY_MS = 6 * 3600 * 1000;
+const OPEN = new Set(['pending', 'discussed']);
+const busy = new Set();
+
+export function isNight(date) {
+  const hour = date.getHours();
+  return hour >= 23 || hour < 8;
+}
+
+export function dueAgents(agents, proposals, now, inFlight = busy) {
+  if (isNight(now)) return [];
+  return agents.filter((agent) => {
+    if (!agent.project || inFlight.has(agent.id)) return false;
+    const own = proposals.filter((p) => p.agentId === agent.id);
+    if (own.some((p) => OPEN.has(p.status))) return false;
+    const last = Math.max(0, ...own.map((p) => p.createdAt || 0));
+    return now.getTime() - last >= EVERY_MS;
+  });
+}
+
+/** Le proposte che il client mostra: le ultime 60 (aperte, in corso, finite). */
+export function visibleProposals() {
+  return store.getProposals().slice(0, 60);
+}
+
+export function broadcastProposals() {
+  broadcast({ type: 'proposals', proposals: visibleProposals() });
+}
+
+async function propose(agent) {
+  busy.add(agent.id);
+  setAgentState(agent.id, 'thinking');
+  try {
+    const proposal = await generateProposal(agent);
+    if (proposal) {
+      broadcastProposals();
+      notifyProposal(proposal, agent);
+    }
+  } finally {
+    busy.delete(agent.id);
+    setAgentState(agent.id, 'idle');
+  }
+}
+
+/** "Proponi ora": salta le 6 ore e la notte, non la proposta gia' aperta. */
+export function proposeNow(agentId) {
+  const agent = store.getAgent(agentId);
+  if (!agent) return 'missing';
+  if (!agent.project) return 'no-project';
+  if (hasOpenProposal(agentId)) return 'open';
+  if (busy.has(agentId)) return 'busy';
+  propose(agent);
+  return 'started';
+}
+
+export function startScheduler({ intervalMs = 600000 } = {}) {
+  const tick = () => {
+    for (const agent of dueAgents(store.getAgents(), store.getProposals(), new Date())) propose(agent);
+  };
+  setTimeout(tick, 30000).unref?.();
+  setInterval(tick, intervalMs).unref?.();
+}
