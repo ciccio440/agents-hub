@@ -498,6 +498,9 @@ select option {
   box-shadow: 0 -1px 0 var(--line);
   padding-bottom: env(safe-area-inset-bottom);
   z-index: 18;
+  /* Il contenuto (card proposta, diario) puo' essere piu' alto del pannello: scorre. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 /* Chat aperta: l'ufficio sale sotto l'header, cosi' resta visibile sopra il pannello. */
@@ -507,6 +510,11 @@ select option {
 }
 
 .sheet-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex-shrink: 0;
+  background: var(--card);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -527,7 +535,7 @@ select option {
 .view {
   display: flex;
   flex-direction: column;
-  min-height: 0;
+  flex-shrink: 0;
   padding: 4px 16px 16px;
   gap: 10px;
 }
