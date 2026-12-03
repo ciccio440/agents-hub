@@ -29,6 +29,8 @@ export const api = {
   models: ({ refresh } = {}) => request(`/api/models${refresh ? '?refresh=1' : ''}`),
   history: (agentId) => request(`/api/history?agent=${encodeURIComponent(agentId)}`),
   errors: () => request('/api/errors'),
+  fs: (path) => request(`/api/fs${path ? `?path=${encodeURIComponent(path)}` : ''}`),
+  setProject: (id, project) => request(`/api/agents/${encodeURIComponent(id)}`, { method: 'PATCH', body: { project } }),
   /** PCM Int16 16 kHz -> { text }. */
   stt: async (pcm) => {
     const response = await fetch('/api/stt', { method: 'POST', credentials: 'same-origin', body: pcm });

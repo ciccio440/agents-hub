@@ -13,7 +13,13 @@ import {
   retryLast,
   currentAgent,
   closeSheet,
+  chatMode,
 } from './chat.js';
+import { on } from './bus.js';
+import { initProjects, setProjectAgent, renderProjectRow } from './projects.js';
+import { initProposals, setProposalAgent, renderProposalCard, renderProposalList, openProposals, handleProposalReply } from './proposals.js';
+import { initWork, openWork, handleWorkLog, refreshWork, sendWork, leaveWork, resumeWork } from './work.js';
+import { initQuick, openQuick, sendQuick, handleQuick, leaveQuick } from './quick.js';
 import { initAgents, openCreate } from './agents.js';
 import { createRoster } from './roster.js';
 import { renderDots } from './dots.js';
@@ -53,7 +59,14 @@ function applyState(data) {
     roster?.setAgents(data.agents);
   }
   if (data.proposals) state.proposals = data.proposals;
-  if (data.agents || data.proposals) applyProposals();
+  if (data.agents || data.proposals) {
+    applyProposals();
+    renderProposalCard();
+    refreshWork();
+    if (!document.getElementById('view-proposals').hidden) renderProposalList();
+    const agent = currentAgent();
+    if (agent) renderProjectRow(agent.id);
+  }
   if (data.push) state.push = data.push;
   if (data.model) state.model = data.model;
 }
@@ -113,6 +126,7 @@ function connect() {
     switch (message.type) {
       case 'hello':
         applyState({ agents: message.agents, push: message.push, proposals: message.proposals || [] });
+        resumeWork();
         setStatus('live');
         break;
       case 'agents':
@@ -120,6 +134,20 @@ function connect() {
         break;
       case 'proposals':
         applyState({ proposals: message.proposals });
+        break;
+      case 'proposal:now':
+      case 'proposal:run':
+      case 'proposal:discuss':
+      case 'proposal:discard':
+        handleProposalReply(message);
+        break;
+      case 'work:log':
+        handleWorkLog(message);
+        break;
+      case 'quick:delta':
+      case 'quick:done':
+      case 'quick:error':
+        handleQuick(message);
         break;
       case 'agent:state':
         state.agentStates[message.agentId] = message.state;
@@ -159,6 +187,15 @@ function connect() {
 }
 
 function routeAgent() {
+  if (location.pathname === '/proposte') {
+    openProposals();
+    return;
+  }
+  const work = location.pathname.match(/^\/lavoro\/([\w-]+)/);
+  if (work) {
+    openWork(work[1]);
+    return;
+  }
   const match = location.pathname.match(/^\/agente\/([\w-]+)/);
   if (!match) return;
   const agent = state.agents.find((item) => item.id === match[1]);
@@ -199,7 +236,10 @@ function wire() {
     const input = document.getElementById('chat-input');
     const value = input.value;
     input.value = '';
-    sendMessage(value);
+    const mode = chatMode();
+    if (mode === 'quick') sendQuick(value);
+    else if (mode === 'work') sendWork(value);
+    else sendMessage(value);
   });
 
   document.getElementById('chat-model').addEventListener('change', (event) => {
@@ -228,6 +268,23 @@ function wire() {
 
   window.addEventListener('popstate', routeAgent);
 
+  document.getElementById('btn-quick').addEventListener('click', openQuick);
+  on('chat:agent', ({ agentId }) => {
+    setProjectAgent(agentId);
+    setProposalAgent(agentId);
+  });
+  on('chat:leave', ({ mode }) => {
+    if (mode === 'work') leaveWork();
+    if (mode === 'quick') leaveQuick();
+  });
+
+  // Tocco su una notifica con l'app gia' aperta: il service worker passa l'indirizzo.
+  navigator.serviceWorker?.addEventListener('message', (event) => {
+    if (event.data?.type !== 'open' || !event.data.url) return;
+    history.pushState({}, '', event.data.url);
+    routeAgent();
+  });
+
   // Ritorno dal background: riconnessione immediata, senza aspettare il backoff.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && !document.getElementById('app').hidden) connect();
@@ -247,6 +304,10 @@ async function boot() {
   registerModelSelect('chat-model');
   registerModelSelect('create-model');
   initChat({ send: sendToSocket });
+  initProjects();
+  initProposals({ send: sendToSocket, openWork });
+  initWork({ send: sendToSocket });
+  initQuick({ send: sendToSocket });
   initAgents();
   initErrors();
   initPush();

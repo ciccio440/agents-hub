@@ -19,6 +19,9 @@
       <header class="top">
         <h1 class="title" data-dots="UFFICIO" data-pitch="4" data-grid></h1>
         <div class="top-actions">
+          <button id="btn-quick" class="icon-btn" type="button" aria-label="Chat veloce">
+            <span data-icon="chat"></span>
+          </button>
           <button id="btn-push" class="icon-btn" type="button" aria-label="Attiva le notifiche">
             <span data-icon="bell"></span><i class="led"></i>
           </button>
@@ -72,6 +75,16 @@
             <span id="chat-agent"></span>
             <select id="chat-model" class="model-select" aria-label="Modello"></select>
           </div>
+          <!-- Solo chat agente: progetto seguito e proposta aperta o in corso. -->
+          <div id="agent-extra" class="agent-extra">
+            <div class="project-row">
+              <span id="project-name" class="project-name"></span>
+              <button id="btn-project" class="pill ghost small" type="button">Progetto</button>
+              <button id="btn-propose" class="pill ghost small" type="button">Proponi ora</button>
+            </div>
+            <p id="project-note" class="project-note"></p>
+            <div id="proposal-card" class="proposal" hidden></div>
+          </div>
           <div id="chat-log" class="chat-log"></div>
           <form id="chat-form" class="chat-form">
             <!-- Sopra la chat, non nel flusso: il tasto microfono non si sposta mentre lo tocchi. -->
@@ -85,6 +98,7 @@
             <button type="submit" class="send" aria-label="Invia"><span data-icon="send"></span></button>
           </form>
           <div class="row-actions">
+            <button id="btn-stop" class="pill ghost" type="button" hidden>Ferma il lavoro</button>
             <button id="btn-fire" class="pill ghost" type="button">Licenzia</button>
           </div>
         </div>
@@ -98,6 +112,20 @@
             <button type="submit" class="pill primary">Assumi agente</button>
             <p id="create-error" class="error-text"></p>
           </form>
+        </div>
+
+        <div class="view" id="view-project" hidden>
+          <p id="dir-path" class="dir-path"></p>
+          <div id="dir-list" class="dir-list"></div>
+          <div class="row-actions">
+            <button id="dir-clear" class="pill ghost" type="button">Nessun progetto</button>
+            <button id="dir-pick" class="pill primary" type="button">Scegli questa cartella</button>
+          </div>
+          <p id="dir-error" class="error-text"></p>
+        </div>
+
+        <div class="view" id="view-proposals" hidden>
+          <div id="proposal-list" class="log-list"></div>
         </div>
 
         <div class="view" id="view-log" hidden>

@@ -11,7 +11,7 @@ import { ensureIcons } from './icons.js';
 import { fetchChatModels } from './models.js';
 import { transcribe, MAX_AUDIO_BYTES } from './stt.js';
 import { listDirs, insideRoot } from './projects.js';
-import { startScheduler } from './scheduler.js';
+import { startScheduler, visibleProposals } from './scheduler.js';
 import { resumeRuns } from './executor.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -132,6 +132,7 @@ const server = http.createServer(async (req, res) => {
       json(res, 200, {
         agents: store.getAgents(),
         errors: store.getErrors().slice(0, 50),
+        proposals: visibleProposals(),
         push: { enabled: pushEnabled, publicKey: config.push.publicKey },
         model: config.nim.defaultModel,
       });

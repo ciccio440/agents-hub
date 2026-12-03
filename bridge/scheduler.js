@@ -4,6 +4,7 @@ import { store } from './store.js';
 import { generateProposal, hasOpenProposal } from './proposals.js';
 import { broadcast, setAgentState } from './realtime.js';
 import { notifyProposal } from './notify.js';
+import { isGitRepo } from './projects.js';
 
 const EVERY_MS = 6 * 3600 * 1000;
 const OPEN = new Set(['pending', 'discussed']);
@@ -27,7 +28,7 @@ export function dueAgents(agents, proposals, now, inFlight = busy) {
 
 /** Le proposte che il client mostra: le ultime 60 (aperte, in corso, finite). */
 export function visibleProposals() {
-  return store.getProposals().slice(0, 60);
+  return store.getProposals().slice(0, 60).map((p) => ({ ...p, git: Boolean(p.project) && isGitRepo(p.project) }));
 }
 
 export function broadcastProposals() {

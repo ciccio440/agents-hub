@@ -15,3 +15,7 @@ test('parseLog unisce le righe di testo consecutive in un messaggio', () => {
   assert.deepEqual(items.map((i) => i.kind), ['user', 'text', 'tool', 'text']);
   assert.equal(items[1].text, 'Riga uno\nRiga due');
 });
+
+test('parseLog scarta le righe di servizio della CLI di Paseo', () => {
+  assert.deepEqual(parseLog('--- Following logs (last 10 entries; Ctrl+C to stop) ---\nFatto'), [{ kind: 'text', text: 'Fatto' }]);
+});

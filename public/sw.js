@@ -1,7 +1,7 @@
 // Strategia: NETWORK-FIRST per i file dell'app. La cache serve solo come
 // fallback offline, così modifiche a JS/CSS/HTML si vedono subito al reload
 // (la cache-first causava file vecchi serviti per giorni).
-const CACHE = 'hub-v5';
+const CACHE = 'hub-v6';
 
 const SHELL = [
   '/',
@@ -17,6 +17,10 @@ const SHELL = [
   '/js/errors.js',
   '/js/models.js',
   '/js/office.js',
+  '/js/projects.js',
+  '/js/proposals.js',
+  '/js/quick.js',
+  '/js/work.js',
   '/js/push.js',
   '/js/roster.js',
   '/js/scene3d.js',

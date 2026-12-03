@@ -18,7 +18,7 @@ export function parseLogLine(line) {
 export function parseLog(text) {
   const items = [];
   for (const line of String(text).replace(/\r/g, '').split('\n')) {
-    if (!line.trim()) continue;
+    if (!line.trim() || /^--- .* ---$/.test(line.trim())) continue; // righe di servizio della CLI
     const item = parseLogLine(line);
     const last = items.at(-1);
     if (item.kind === 'text' && last?.kind === 'text') last.text += `\n${item.text}`;
@@ -44,10 +44,10 @@ export function openWork(socket, proposalId) {
   if (watcher) {
     // Gia' seguito da un altro schermo: riparte uno storico solo per questo socket.
     watcher.sockets.add(socket);
-    paseo(['logs', paseoId], { timeoutMs: 30000 }).then(({ stdout }) => send(socket, { type: 'work:log', proposalId, reset: true, items: parseLog(stdout) }));
+    paseo(['logs', paseoId, '--tail', '200'], { timeoutMs: 30000 }).then(({ stdout }) => send(socket, { type: 'work:log', proposalId, reset: true, items: parseLog(stdout) }));
     return;
   }
-  const child = spawnPaseo(['logs', paseoId, '-f']);
+  const child = spawnPaseo(['logs', paseoId, '-f', '--tail', '200']);
   watcher = { child, sockets: new Set([socket]), partial: '' };
   watchers.set(proposalId, watcher);
   for (const s of watcher.sockets) send(s, { type: 'work:log', proposalId, reset: true, items: [] });

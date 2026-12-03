@@ -3,9 +3,11 @@ import { state, agentById } from './state.js';
 import { setModelFor } from './models.js';
 import { setDots } from './dots.js';
 import { stopVoice } from './voice.js';
+import { emit } from './bus.js';
 
 let send = () => {};
 let currentAgentId = null;
+let mode = 'agent'; // agent | quick | work: la stessa vista chat (e lo stesso microfono) per tutti
 let pendingBubble = null;
 const lastMessage = new Map();
 
@@ -13,7 +15,7 @@ export function initChat(handlers) {
   send = handlers.send;
 }
 
-function logElement() {
+export function logElement() {
   return document.getElementById('chat-log');
 }
 
@@ -30,13 +32,37 @@ function releaseAgent() {
   send({ type: 'agent:state', agentId: currentAgentId, state: 'idle' });
 }
 
+export function chatMode() {
+  return mode;
+}
+
+/** Prepara la vista chat per una modalita'; il chiamante riempie poi il log. */
+export function setChatMode(next, { title, meta = '', placeholder = "Scrivi all'agente" }) {
+  stopVoice();
+  if (mode === 'agent' && next !== 'agent') releaseAgent();
+  if (mode !== next) emit('chat:leave', { mode });
+  mode = next;
+  if (next !== 'agent') currentAgentId = null;
+  document.getElementById('agent-extra').hidden = next !== 'agent';
+  document.getElementById('btn-fire').hidden = next !== 'agent';
+  document.getElementById('btn-stop').hidden = next !== 'work';
+  document.getElementById('chat-model').hidden = next === 'work';
+  document.getElementById('chat-agent').textContent = meta;
+  document.getElementById('chat-input').placeholder = placeholder;
+  setDots(document.getElementById('sheet-title'), title.slice(0, 12), { pitch: 3 });
+  setPending(null);
+  logElement().innerHTML = '';
+  showView('chat');
+}
+
 export function closeSheet() {
   stopVoice();
   releaseAgent();
+  emit('chat:leave', { mode });
   document.getElementById('sheet').hidden = true;
 }
 
-function appendMessage(role, content) {
+export function appendMessage(role, content) {
   const bubble = document.createElement('div');
   bubble.className = `msg ${role === 'user' ? 'user' : 'bot'}`;
   bubble.textContent = content;
@@ -66,16 +92,14 @@ function finishPending(note) {
 export async function openChat(agentId) {
   stopVoice();
   if (agentId !== currentAgentId && !document.getElementById('sheet').hidden) releaseAgent();
-  currentAgentId = agentId;
   const agent = agentById(agentId);
-  setPending(null);
-  setDots(document.getElementById('sheet-title'), (agent?.name || 'Agente').slice(0, 12), { pitch: 3 });
-  document.getElementById('chat-agent').textContent = agent?.role || 'Senza ruolo';
+  setChatMode('agent', { title: agent?.name || 'Agente', meta: agent?.role || 'Senza ruolo' });
+  currentAgentId = agentId;
   setModelFor('chat-model', agent?.model || state.model || '');
-  showView('chat');
+  emit('chat:agent', { agentId });
   const container = logElement();
-  container.innerHTML = '';
   const { messages } = await api.history(agentId);
+  if (currentAgentId !== agentId) return;
   for (const message of messages) appendMessage(message.role, message.content);
   send({ type: 'agent:state', agentId, state: 'listening' });
 }
