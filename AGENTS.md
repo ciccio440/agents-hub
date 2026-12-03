@@ -10,9 +10,9 @@ Hub personale per agenti IA: un "ufficio" in pixel art su canvas (160x120) con u
 - **`.env` via flag**: Node ≥ 22.3 → `node --env-file-if-exists=.env` (vedi `npm start`). Non aggiungere `dotenv` né codice di caricamento env.
 - **Segreti solo in `.env`** (mai committato): `NVIDIA_API_KEY`, `ACCESS_TOKEN`, `VAPID_*`. MAI nel frontend, MAI in README/AGENTS.
 - **Tema scuro sempre**: `color-scheme: dark`, `background_color`/`theme_color` del manifest scuri, `html/body` scuri nel CSS. Mai sfondo chiaro, nemmeno durante il caricamento (no flash), mai `prefers-color-scheme: light`.
-- **Palette**: fondo `#0A0A0A`, testo bianco sporco `#E8E6E3`, 3 grigi (`#2A2A2A`/`#3A3A3A`/`#6B6B6B`), accento `#D97757` (agenti attivi + elementi interattivi), `#FF3B30` **solo** per errori.
-- **Zero transizioni morbide**: niente `transition`, niente animazioni fluide; solo animazioni a scatti. Unica eccezione: il cursore lampeggiante.
-- **Pixel art nel codice**: sprite e font 3x5 in `public/js/sprites.js`; nessun asset esterno per la scena. Le uniche immagini sono le icone PWA, generate a runtime da `bridge/icons.js` (in `public/icons/`, gitignored: non committarle).
+- **Palette (Nothing OS)**: fondo nero OLED `#000000`, card `#141414`, campi `#1F1F1F`, testo `#FFFFFF`, secondario `#8C8C8C`, linee `#262626`/`#3A3A3A`. Rosso Nothing `#D71921` = accento: LED "live", agente al lavoro, azione principale. Gli **errori** non usano un colore a parte: blocco **invertito** (bianco, testo nero) + LED rosso che **lampeggia**. Le notifiche normali sono card scure con LED fisso.
+- **Zero transizioni morbide**: niente `transition`, niente animazioni fluide; solo lampeggi a scatti (`steps(1)`) di LED e cursore. `prefers-reduced-motion` li spegne.
+- **Pixel art nel codice**: sprite e font 3x5 della scena in `public/js/sprites.js` (omini a guscio bianco, visore nero, LED rossi); font a matrice di punti 5x7 e icone in `public/js/dots.js` (SVG di cerchi). Nessun file di font o immagine esterna. Le uniche immagini sono le icone PWA, generate a runtime da `bridge/icons.js` (in `public/icons/`, gitignored: non committarle).
 - **Canvas**: 160x120 nativo, `image-rendering: pixelated`, ciclo a 120 ms (~8 fps). Non aumentare la risoluzione nativa né ingrandire con `ctx.scale`.
 - **Il bridge non va esposto su internet**: gira su localhost/Tailscale e l'accesso passa dal token `ACCESS_TOKEN` → cookie di sessione firmato.
 
@@ -37,6 +37,7 @@ Hub personale per agenti IA: un "ufficio" in pixel art su canvas (160x120) con u
 - `bridge/claude.js` — placeholder Claude Code headless, disattivato (`CLAUDE_CODE_ENABLED=false`)
 - `bridge/voice.js` — solo hook STT/TTS (non implementati)
 - `public/js/office.js` — scena canvas isometrica, 4 scrivanie (`DESKS`, allineate a `MAX_DESKS`) · `public/js/sprites.js` — pixel art e font
+- `public/js/dots.js` — font a puntini 5x7 + icone · `public/js/roster.js` — glyph bar (un LED per scrivania) e card agente
 - `public/js/chat.js`, `agents.js`, `errors.js`, `push.js`, `voice.js`, `api.js`, `state.js`, `bus.js`, `app.js` — client
 
 ## Protocollo WebSocket (`/ws`, cookie di sessione obbligatorio)
@@ -62,24 +63,26 @@ Hub personale per agenti IA: un "ufficio" in pixel art su canvas (160x120) con u
 
 ## Errori, log, notifiche
 
-- 429/timeout → retry automatico; poi banner `[ERROR]` in italiano, "!" rosso sull'omino, Web Push anche ad app chiusa.
+- 429/timeout → retry automatico (la bolla mostra il tentativo); poi banner d'errore invertito in italiano con "Riprova", "!" rosso sull'omino, card agente invertita, Web Push anche ad app chiusa.
 - 401/403 → "chiave non valida": niente retry, il banner spiega cosa correggere.
-- Ogni errore finisce in `data/errors.json` ed è consultabile in app dal tasto `[LOG]`.
+- Ogni errore finisce in `data/errors.json` ed è consultabile in app dal tasto lista (icona a righe) in alto.
 - Web Push (non ntfy): subscription in `data/subscriptions.json`; il tap sulla notifica apre `/agente/<id>`.
-- Su iOS la push funziona solo sulla PWA **installata** e dopo un tocco utente: il tasto `[PUSH]` va premuto dall'app aperta.
+- Su iOS la push funziona solo sulla PWA **installata** e dopo un tocco utente: il tasto campanella va premuto dall'app aperta (LED rosso = iscritto).
 - `ACCESS_TOKEN` assente in `.env` → il bridge genera un token casuale e lo stampa in console a ogni avvio.
 
-## UI (stile terminale + Nothing OS)
+## UI (Nothing OS)
 
-- Etichette in maiuscolo tra parentesi quadre: `[LINK]`, `[IDLE]`, `[RIPROVA]`.
-- Monospazio ovunque; titoli con `letter-spacing`. Nessun font esterno: se si aggiunge un font a matrice di puntini, deve essere **incluso nel repo** con licenza libera, mai CDN.
-- Linee sottili (`1px`), angoli netti, nessun riquadro decorativo, tanto spazio vuoto.
+- Titoli, nomi agenti e icone nel font a puntini di `dots.js`; il resto in font di sistema (SF Pro su iPhone), frasi normali, niente MAIUSCOLO tra parentesi quadre.
+- Widget arrotondati con raggi per gerarchia: widget 24px, card agente 20px, campi 14px, tasti a pillola. Niente ombre, niente gradienti decorativi.
+- La **glyph bar** in alto è l'elemento distintivo: 4 LED (uno per scrivania). Spento = libera, bianco = agente libero, rosso = al lavoro, rosso lampeggiante = errore.
+- Le scrivanie libere nella griglia sono il tasto per assumere un agente (non c'è un "+" flottante).
+- Tasti di almeno 44px; campi a 16px (niente zoom iOS).
 - Ogni elemento deve avere uno scopo; se non serve, toglilo.
 
 ## Verifica manuale
 
 1. `npm start` → apri `http://localhost:8080` e fai login con il token di `.env`.
-2. Tasto `+` → crea un agente: deve entrare dalla porta e sedersi a una scrivania libera.
-3. Tocca l'omino → si apre la chat; senza `NVIDIA_API_KEY` deve comparire il banner `[auth]`.
-4. `[LOG]` → l'errore deve comparire nel log consultabile.
-5. `tailscale serve --bg 8080` → apri l'URL HTTPS dall'iPhone, "Aggiungi alla schermata Home", poi `[PUSH]`.
+2. Card "Scrivania libera" → crea un agente: deve entrare dalla porta e sedersi alla scrivania (con 4 agenti l'ufficio è pieno: licenziane uno dalla chat).
+3. Tocca l'omino o la sua card → si apre la chat; senza `NVIDIA_API_KEY` deve comparire il banner invertito "Chiave non valida".
+4. Tasto lista → l'errore deve comparire nel log consultabile.
+5. `tailscale serve --bg 8080` → apri l'URL HTTPS dall'iPhone, "Aggiungi alla schermata Home", poi la campanella.

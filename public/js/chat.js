@@ -1,6 +1,7 @@
 import { api } from './api.js';
 import { state, agentById } from './state.js';
 import { setModelFor } from './models.js';
+import { setDots } from './dots.js';
 
 let send = () => {};
 let currentAgentId = null;
@@ -21,9 +22,10 @@ export function showView(view, title) {
   document.getElementById('sheet').hidden = false;
 }
 
-/** Chat chiusa o cambiata: l'omino torna idle, a meno che stia ancora rispondendo. */
+/** Chat chiusa o cambiata: l'omino che ti ascoltava torna idle. Errori e risposte in corso restano. */
 function releaseAgent() {
   if (!currentAgentId || pendingBubble || document.getElementById('view-chat').hidden) return;
+  if (state.agentStates[currentAgentId] !== 'listening') return;
   send({ type: 'agent:state', agentId: currentAgentId, state: 'idle' });
 }
 
@@ -64,8 +66,8 @@ export async function openChat(agentId) {
   currentAgentId = agentId;
   const agent = agentById(agentId);
   setPending(null);
-  document.getElementById('sheet-title').textContent = `[CHAT ${(agent?.name || 'AGENTE').toUpperCase()}]`;
-  document.getElementById('chat-agent').textContent = agent?.role || 'senza ruolo';
+  setDots(document.getElementById('sheet-title'), (agent?.name || 'Agente').slice(0, 12), { pitch: 3 });
+  document.getElementById('chat-agent').textContent = agent?.role || 'Senza ruolo';
   setModelFor('chat-model', agent?.model || state.model || '');
   showView('chat');
   const container = logElement();
@@ -89,6 +91,7 @@ export function handleDelta(agentId, delta) {
   if (pendingBubble.dataset.notice) {
     pendingBubble.textContent = '';
     delete pendingBubble.dataset.notice;
+    pendingBubble.classList.remove('notice');
   }
   pendingBubble.textContent += delta;
   logElement().scrollTop = logElement().scrollHeight;
@@ -98,17 +101,18 @@ export function handleRetryNotice(agentId, attempt) {
   if (agentId !== currentAgentId) return;
   if (!pendingBubble) return;
   // Il server ha fallito il tentativo `attempt`: ora parte il successivo (max 3).
-  pendingBubble.textContent = `[RIPROVO ${attempt + 1}/3]`;
+  pendingBubble.textContent = `Il modello non risponde: tentativo ${attempt + 1} di 3…`;
   pendingBubble.dataset.notice = '1';
+  pendingBubble.classList.add('notice');
 }
 
 export function handleError(agentId) {
-  if (agentId === currentAgentId) finishPending('[ERRORE: VEDI BANNER]');
+  if (agentId === currentAgentId) finishPending('Nessuna risposta: il motivo è nel banner in alto.');
 }
 
 /** Socket caduto: la risposta in corso e' persa lato client (resta nello storico del server). */
 export function abortPending() {
-  finishPending('[CONNESSIONE PERSA: RIAPRI LA CHAT]');
+  finishPending('Connessione persa: riapri la chat per leggere la risposta.');
 }
 
 export function handleDone(agentId, message) {
@@ -117,6 +121,7 @@ export function handleDone(agentId, message) {
   pendingBubble.classList.remove('cursor');
   pendingBubble.textContent = message || (pendingBubble.dataset.notice ? '' : pendingBubble.textContent);
   delete pendingBubble.dataset.notice;
+  pendingBubble.classList.remove('notice');
   setPending(null);
   logElement().scrollTop = logElement().scrollHeight;
 }

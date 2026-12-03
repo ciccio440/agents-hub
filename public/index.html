@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0A0A0A" />
+    <meta name="theme-color" content="#000000" />
     <meta name="color-scheme" content="dark" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -16,59 +16,82 @@
   </head>
   <body>
     <div id="app" class="app" hidden>
-      <header class="bar">
-        <h1 class="brand">HUB<span class="dim">//</span>UFFICIO</h1>
-        <div class="bar-actions">
-          <button id="btn-push" type="button">[PUSH]</button>
-          <button id="btn-log" type="button">[LOG]</button>
-          <button id="btn-logout" type="button">[ESCI]</button>
+      <header class="top">
+        <h1 class="title" data-dots="UFFICIO" data-pitch="4" data-grid></h1>
+        <div class="top-actions">
+          <button id="btn-push" class="icon-btn" type="button" aria-label="Attiva le notifiche">
+            <span data-icon="bell"></span><i class="led"></i>
+          </button>
+          <button id="btn-log" class="icon-btn" type="button" aria-label="Errori registrati">
+            <span data-icon="list"></span>
+          </button>
+          <button id="btn-logout" class="icon-btn" type="button" aria-label="Esci">
+            <span data-icon="power"></span>
+          </button>
         </div>
       </header>
 
       <main class="stage">
-        <canvas id="office" width="200" height="124" aria-label="Ufficio"></canvas>
-        <div id="status" class="status">[BOOT]</div>
+        <section class="widget glyph" aria-label="Scrivanie">
+          <div id="glyph" class="glyph-row"></div>
+          <div class="glyph-meta">
+            <span id="summary"></span>
+            <span id="status" class="status" data-state="boot">Avvio</span>
+          </div>
+        </section>
+
+        <section class="widget scene">
+          <canvas id="office" width="200" height="124" aria-label="Ufficio: tocca un agente per aprire la chat"></canvas>
+        </section>
+
+        <section id="roster" class="roster" aria-label="Agenti"></section>
       </main>
 
-      <div id="banner" class="banner" hidden>
-        <span id="banner-text"></span>
-        <button id="banner-retry" type="button" hidden>[RIPROVA]</button>
-        <button id="banner-close" type="button">[X]</button>
+      <div id="banner" class="banner" role="alert" hidden>
+        <i class="led"></i>
+        <div class="banner-body">
+          <span id="banner-kind" class="chip"></span>
+          <span id="banner-text"></span>
+        </div>
+        <button id="banner-retry" class="pill" type="button" hidden>Riprova</button>
+        <button id="banner-close" class="icon-btn small" type="button" aria-label="Chiudi">
+          <span data-icon="close" data-pitch="2"></span>
+        </button>
       </div>
-
-      <button id="btn-add" class="add" type="button" aria-label="Nuovo agente">+</button>
 
       <section id="sheet" class="sheet" hidden>
         <div class="sheet-head">
-          <span id="sheet-title">[CHAT]</span>
-          <button id="sheet-close" type="button">[X]</button>
+          <span id="sheet-title" class="sheet-title"></span>
+          <button id="sheet-close" class="icon-btn" type="button" aria-label="Chiudi">
+            <span data-icon="close"></span>
+          </button>
         </div>
 
         <div class="view" id="view-chat" hidden>
           <div class="chat-meta">
-            <span id="chat-agent">[—]</span>
+            <span id="chat-agent"></span>
             <select id="chat-model" class="model-select" aria-label="Modello"></select>
           </div>
           <div id="chat-log" class="chat-log"></div>
           <form id="chat-form" class="chat-form">
-            <input id="chat-input" type="text" placeholder="scrivi..." autocomplete="off" enterkeyhint="send" />
-            <button type="submit">[INVIA]</button>
+            <input id="chat-input" type="text" placeholder="Scrivi all'agente" autocomplete="off" enterkeyhint="send" aria-label="Messaggio" />
+            <button type="submit" class="send" aria-label="Invia"><span data-icon="send"></span></button>
           </form>
           <div class="row-actions">
             <!-- Voce: hook pronto in voice.js, nascosto finche' STT/TTS non esistono. -->
-            <button id="btn-voice" type="button" hidden>[VOCE]</button>
+            <button id="btn-voice" type="button" hidden>Voce</button>
             <span id="voice-note" class="note" hidden></span>
-            <button id="btn-fire" type="button">[LICENZIA]</button>
+            <button id="btn-fire" class="pill ghost" type="button">Licenzia</button>
           </div>
         </div>
 
         <div class="view" id="view-create" hidden>
           <form id="create-form" class="stack">
-            <label>[NOME]<input id="create-name" type="text" maxlength="24" required /></label>
-            <label>[RUOLO]<input id="create-role" type="text" maxlength="80" placeholder="es. revisore codice" /></label>
-            <label>[COMPITI]<textarea id="create-tasks" maxlength="400" rows="3" placeholder="cosa deve fare"></textarea></label>
-            <label>[MODELLO]<select id="create-model" class="model-select"></select></label>
-            <button type="submit">[CREA]</button>
+            <label>Nome<input id="create-name" type="text" maxlength="24" required placeholder="es. Pixel" /></label>
+            <label>Ruolo<input id="create-role" type="text" maxlength="80" placeholder="es. revisore codice" /></label>
+            <label>Compiti<textarea id="create-tasks" maxlength="400" rows="3" placeholder="Cosa deve fare"></textarea></label>
+            <label>Modello<select id="create-model" class="model-select"></select></label>
+            <button type="submit" class="pill primary">Assumi agente</button>
             <p id="create-error" class="error-text"></p>
           </form>
         </div>
@@ -81,9 +104,9 @@
 
     <div id="login" class="login">
       <form id="login-form" class="stack">
-        <h2 class="brand">HUB<span class="dim">//</span>UFFICIO</h2>
-        <label>[TOKEN]<input id="login-token" type="password" autocomplete="current-password" required /></label>
-        <button type="submit">[ENTRA]</button>
+        <h2 class="title" data-dots="HUB" data-pitch="9" data-grid aria-label="Hub"></h2>
+        <label>Token di accesso<input id="login-token" type="password" autocomplete="current-password" required /></label>
+        <button type="submit" class="pill primary">Entra</button>
         <p id="login-error" class="error-text"></p>
       </form>
     </div>

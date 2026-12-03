@@ -9,8 +9,11 @@ function urlBase64ToUint8Array(base64String) {
   return Uint8Array.from([...raw].map((char) => char.charCodeAt(0)));
 }
 
-function setLabel(text) {
-  document.getElementById('btn-push').textContent = text;
+/** Il LED rosso sul tasto campanella dice se le notifiche sono attive. */
+function setPushOn(on) {
+  const button = document.getElementById('btn-push');
+  button.toggleAttribute('data-on', on);
+  button.setAttribute('aria-label', on ? 'Notifiche attive' : 'Attiva le notifiche');
 }
 
 export function initPush() {
@@ -19,28 +22,27 @@ export function initPush() {
   if ('serviceWorker' in navigator && 'PushManager' in window) {
     navigator.serviceWorker.ready
       .then((registration) => registration.pushManager.getSubscription())
-      .then((subscription) => subscription && setLabel('[PUSH ON]'))
+      .then((subscription) => setPushOn(Boolean(subscription)))
       .catch(() => {});
   }
 }
 
 export async function enableNotifications() {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-    setLabel('[PUSH N/D]');
     // Su iOS PushManager esiste solo nella PWA installata.
-    showBanner('[push] Notifiche disponibili solo dall’app installata: Condividi → Aggiungi alla schermata Home.', { notice: true });
+    showBanner('Disponibili solo dall’app installata: Condividi, poi Aggiungi alla schermata Home.', { kind: 'push', notice: true });
     return;
   }
   if (!state.push.enabled || !state.push.publicKey) {
-    setLabel('[PUSH OFF]');
-    showBanner('[push] Push disattivata sul bridge: mancano le chiavi VAPID in .env.', { notice: true });
+    showBanner('Push disattivata sul bridge: mancano le chiavi VAPID in .env.', { kind: 'push', notice: true });
     return;
   }
   try {
     const registration = await navigator.serviceWorker.ready;
     const permission = await Notification.requestPermission();
     if (permission !== 'granted') {
-      setLabel('[PUSH NO]');
+      setPushOn(false);
+      showBanner('Permesso negato: riattiva le notifiche da Impostazioni, Notifiche, Ufficio.', { kind: 'push', notice: true });
       return;
     }
     const subscription = await registration.pushManager.subscribe({
@@ -48,8 +50,9 @@ export async function enableNotifications() {
       applicationServerKey: urlBase64ToUint8Array(state.push.publicKey),
     });
     await api.subscribePush(subscription.toJSON());
-    setLabel('[PUSH ON]');
+    setPushOn(true);
+    showBanner('Notifiche attive: riceverai errori e avvisi anche ad app chiusa.', { kind: 'push', notice: true });
   } catch {
-    setLabel('[PUSH ERR]');
+    showBanner('Iscrizione alle notifiche fallita: riprova dall’app installata.', { kind: 'push' });
   }
 }

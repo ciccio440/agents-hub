@@ -6,12 +6,13 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const ICONS_DIR = path.join(ROOT, 'public', 'icons');
 
-const BG = [0x0a, 0x0a, 0x0a, 0xff];
+const BG = [0x00, 0x00, 0x00, 0xff];
 const COLORS = {
   '.': null,
+  // Stile Nothing: guscio bianco, contorni grigi, occhi LED rossi.
   K: [0x3a, 0x3a, 0x3a, 0xff],
-  A: [0xd9, 0x77, 0x57, 0xff],
-  W: [0xe8, 0xe6, 0xe3, 0xff],
+  A: [0xe6, 0xe6, 0xe6, 0xff],
+  W: [0xd7, 0x19, 0x21, 0xff],
 };
 
 // Robot 16x16, disegnato nel codice: nessun asset esterno.

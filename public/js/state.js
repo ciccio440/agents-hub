@@ -5,6 +5,7 @@ export const state = {
   push: { enabled: false, publicKey: '' },
   models: [],
   model: '',
+  agentStates: {}, // ultimo stato omino per agente (idle, listening, thinking, alert...)
 };
 
 export function agentById(id) {

@@ -14,7 +14,9 @@ import {
   currentAgent,
   closeSheet,
 } from './chat.js';
-import { initAgents } from './agents.js';
+import { initAgents, openCreate } from './agents.js';
+import { createRoster } from './roster.js';
+import { renderDots } from './dots.js';
 import { initErrors, showBanner, hideBanner } from './errors.js';
 import { initPush } from './push.js';
 import { initVoice } from './voice.js';
@@ -22,9 +24,14 @@ import { registerModelSelect, loadModels, setModelFor } from './models.js';
 
 let socket = null;
 let office = null;
+let roster = null;
 
-function setStatus(text) {
-  document.getElementById('status').textContent = text;
+const STATUS_TEXT = { boot: 'Avvio', live: 'Live', offline: 'Offline' };
+
+function setStatus(key) {
+  const element = document.getElementById('status');
+  element.dataset.state = key;
+  element.textContent = STATUS_TEXT[key];
 }
 
 function sendToSocket(payload) {
@@ -35,6 +42,7 @@ function applyState(data) {
   if (data.agents) {
     setAgents(data.agents);
     office?.setAgents(data.agents);
+    roster?.setAgents(data.agents);
   }
   if (data.push) state.push = data.push;
   if (data.model) state.model = data.model;
@@ -44,7 +52,7 @@ function retryAgent(agentId) {
   retryLast(agentId);
 }
 
-const OFFLINE_TEXT = '[disconnected] Bridge non raggiungibile: controlla che il PC e il processo Node siano accesi.';
+const OFFLINE_TEXT = 'Bridge non raggiungibile: controlla che il PC e il processo Node siano accesi.';
 let failures = 0;
 let reconnectTimer = null;
 let stopped = false;
@@ -70,19 +78,19 @@ function connect() {
   socket = ws;
   ws.addEventListener('open', () => {
     failures = 0;
-    setStatus('[LINK]');
-    if (document.getElementById('banner-text').textContent === OFFLINE_TEXT) hideBanner();
+    setStatus('live');
+    if (document.getElementById('banner').dataset.key === 'offline') hideBanner();
   });
   ws.addEventListener('close', () => {
     if (stopped || socket !== ws) return;
     failures += 1;
-    setStatus('[OFFLINE]');
+    setStatus('offline');
     abortPending();
     // Il bridge risponde ma rifiuta la sessione (cookie scaduto o token cambiato).
     api.state().catch((error) => {
-      if (error.status === 401) showLogin('SESSIONE SCADUTA: RIENTRA COL TOKEN');
+      if (error.status === 401) showLogin('Sessione scaduta: rientra col token.');
     });
-    if (failures === 3) showBanner(OFFLINE_TEXT);
+    if (failures === 3) showBanner(OFFLINE_TEXT, { kind: 'disconnected', key: 'offline' });
     reconnectTimer = setTimeout(connect, Math.min(1000 * 2 ** (failures - 1), 15000));
   });
   ws.addEventListener('message', (event) => {
@@ -95,13 +103,15 @@ function connect() {
     switch (message.type) {
       case 'hello':
         applyState({ agents: message.agents, push: message.push });
-        setStatus('[LINK]');
+        setStatus('live');
         break;
       case 'agents':
         applyState({ agents: message.agents });
         break;
       case 'agent:state':
+        state.agentStates[message.agentId] = message.state;
         office?.setState(message.agentId, message.state);
+        roster?.setState(message.agentId, message.state);
         break;
       case 'chat:delta':
         handleDelta(message.agentId, message.delta);
@@ -114,14 +124,16 @@ function connect() {
         break;
       case 'error':
         handleError(message.agentId);
-        showBanner(`[${message.error.kind}] ${message.error.message}`, {
+        showBanner(message.error.message, {
+          kind: message.error.kind,
           onRetry: message.agentId ? () => retryAgent(message.agentId) : null,
         });
         break;
       case 'notice': {
-        // Le notice nate da un errore portano il tipo d'errore: rosse e con [RIPROVA].
+        // Le notice nate da un errore portano il tipo d'errore: banner d'errore con "Riprova".
         const isError = Boolean(message.kind) && message.kind !== 'notice';
-        showBanner(`[${message.kind || 'notifica'}] ${message.message}`, {
+        showBanner(message.message, {
+          kind: message.kind || 'notifica',
           onRetry: isError && message.agentId ? () => retryAgent(message.agentId) : null,
           notice: !isError,
         });
@@ -139,11 +151,13 @@ function routeAgent() {
   const agent = state.agents.find((item) => item.id === match[1]);
   if (!agent) return;
   office?.select(agent.id);
+  roster?.select(agent.id);
   openChat(agent.id);
 }
 
 function selectAgent(agentId) {
   office?.select(agentId);
+  roster?.select(agentId);
   openChat(agentId);
   history.pushState({}, '', `/agente/${agentId}`);
 }
@@ -163,6 +177,7 @@ function wire() {
   document.getElementById('sheet-close').addEventListener('click', () => {
     closeSheet();
     office?.select(null);
+    roster?.select(null);
     history.pushState({}, '', '/');
   });
 
@@ -194,7 +209,7 @@ function wire() {
       await api.login(document.getElementById('login-token').value);
       await enterApp();
     } catch {
-      errorElement.textContent = 'TOKEN NON VALIDO';
+      errorElement.textContent = 'Token non valido.';
     }
   });
 
@@ -207,7 +222,15 @@ function wire() {
 }
 
 async function boot() {
+  renderDots();
   office = createOffice(document.getElementById('office'), { onSelect: selectAgent });
+  roster = createRoster({
+    grid: document.getElementById('roster'),
+    glyph: document.getElementById('glyph'),
+    summary: document.getElementById('summary'),
+    onSelect: selectAgent,
+    onCreate: openCreate,
+  });
   registerModelSelect('chat-model');
   registerModelSelect('create-model');
   initChat({ send: sendToSocket });
@@ -216,7 +239,7 @@ async function boot() {
   initPush();
   initVoice({ send: sendToSocket });
   wire();
-  setStatus('[BOOT]');
+  setStatus('boot');
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});

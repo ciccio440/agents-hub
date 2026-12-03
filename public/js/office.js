@@ -400,8 +400,13 @@ export function createOffice(canvas, { onSelect } = {}) {
   function drawLabel(runtime) {
     const p = iso(runtime.ix, runtime.iy);
     const label = runtime.agent.name.slice(0, 10).toUpperCase();
-    const color = selectedId === runtime.agent.id || runtime.state !== 'idle' ? PALETTE.accent : PALETTE.text;
-    drawText(ctx, label, Math.round(p.x - (label.length * 4) / 2), p.y + 3, color);
+    const x = Math.round(p.x - (label.length * 4) / 2);
+    drawText(ctx, label, x, p.y + 3, PALETTE.text);
+    // LED rosso accanto al nome: agente al lavoro o selezionato.
+    if (selectedId === runtime.agent.id || runtime.state !== 'idle') {
+      ctx.fillStyle = PALETTE.accent;
+      ctx.fillRect(x - 4, p.y + 4, 2, 2);
+    }
   }
 
   function update() {
@@ -446,7 +451,7 @@ export function createOffice(canvas, { onSelect } = {}) {
 
     // Ufficio vuoto: dice cosa fare invece di mostrare una stanza muta.
     if (!agents.size) {
-      const hint = 'PREMI + PER UN AGENTE';
+      const hint = 'UFFICIO VUOTO';
       const p = iso(ROOM / 2, ROOM / 2);
       const x = Math.round(p.x - (hint.length * 4) / 2);
       // Fascia scura dietro: la scritta passa sopra una scrivania.

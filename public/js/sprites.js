@@ -1,10 +1,10 @@
 // Pixel art isometrica: niente asset esterni. Sprite, toni e font vivono qui.
-// Convenzione colori sprite: A = accento chiaro (fronte), a = accento medio,
-// r = accento scuro (fianco in ombra), W = bianco (occhi), K = buio (pupille),
-// G = grigio (dettagli varianti).
+// Convenzione colori sprite (stile Nothing: guscio bianco, visore nero, LED rosso):
+// A = guscio chiaro (fronte), a = guscio medio, r = guscio in ombra,
+// W = visore scuro, K = LED rosso (pupille, bocca), G = grigio (dettagli varianti).
 
 export const PALETTE = {
-  bg: '#0A0A0A',
+  bg: '#000000',
   shadow: '#0D0D0D',
   shadowSoft: '#101010',
   lightPool: '#242424',
@@ -16,19 +16,21 @@ export const PALETTE = {
   outline: '#2A2A2A',
   gray: '#3A3A3A',
   grayLight: '#6B6B6B',
-  accent: '#D97757',
-  accentDark: '#A8563D',
-  accentDeep: '#7A3E2C',
-  text: '#E8E6E3',
-  error: '#FF3B30',
+  accent: '#D71921',
+  shell: '#E6E6E6',
+  shellDark: '#A8A8A8',
+  shellDeep: '#6E6E6E',
+  visor: '#111111',
+  text: '#FFFFFF',
+  error: '#D71921',
 };
 
 const CHAR_COLORS = {
-  A: PALETTE.accent,
-  a: PALETTE.accentDark,
-  r: PALETTE.accentDeep,
-  W: PALETTE.text,
-  K: PALETTE.bg,
+  A: PALETTE.shell,
+  a: PALETTE.shellDark,
+  r: PALETTE.shellDeep,
+  W: PALETTE.visor,
+  K: PALETTE.accent,
   G: PALETTE.gray,
   L: PALETTE.grayLight,
 };

@@ -42,7 +42,7 @@ Apri `http://localhost:8080`, inserisci il token, premi `[ENTRA]`.
 npx web-push generate-vapid-keys
 ```
 
-Copia `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY` in `.env`, riavvia il bridge, poi nell'app premi `[PUSH]`.
+Copia `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY` in `.env`, riavvia il bridge, poi nell'app premi la campanella in alto.
 Su iOS la push funziona solo sulla PWA installata (Safari → Condividi → "Aggiungi alla schermata Home") e dopo un tocco esplicito.
 
 ## Accesso dall'iPhone
