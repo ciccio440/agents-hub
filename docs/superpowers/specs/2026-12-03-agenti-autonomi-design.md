@@ -171,6 +171,41 @@ README, manifest (`package.json`, `project.godot`, `pyproject.toml`, ...),
   ogni turno; il bridge non salva nulla in `data/`. Passa dalla coda seriale
   della chat. Chiusura del foglio → storico perso.
 
+## Ufficio 3D (sostituisce la scena isometrica 2.5D)
+
+Scelto dall'utente sulla bozza `.superpowers/brainstorm/.../ufficio-b3.html`
+(direzione "B, volumi").
+
+- Canvas 2D con un mini motore 3D scritto a mano (proiezione prospettica,
+  facce di box ordinate per profondita', luce piatta): niente WebGL, niente
+  librerie. Sostituisce `public/js/office.js`; `sprites.js` resta per cio' che
+  usa ancora il font 3x5 (o va tolto se non serve piu').
+- Stile: solidi a facce piatte nei grigi Nothing, rosso solo per schermo/visore
+  di chi lavora o ha una domanda, pavimento `#141414`, sfondo nero.
+- 4 scrivanie (2 file), omini seduti **rivolti verso la camera** (schermi bassi
+  tipo portatile per non coprire le facce).
+- Camera: a riposo **frontale** agli omini; trascinando si gira (±60° in
+  orizzontale, inclinazione 0.22–1.15 rad) e al rilascio **torna da sola** in
+  ~0.55 s con rallentamento finale.
+- Punto "Tu" (cerchio rosso) davanti, lato camera.
+- Omini articolati (cosce, stinchi, busto, testa, visore, braccia) con
+  animazioni fluide a 60 fps:
+  - lavora: chino, braccia che battono, schermo e visore rossi;
+  - libero: respira, muove appena la testa;
+  - ha una domanda/proposta: si alza (sedia che scorre indietro), si gira,
+    corridoio centrale, si ferma davanti a "Tu" girato verso la camera, visore
+    rosso, saluta con il braccio, "!" che lampeggia a scatti;
+  - risposta data / proposta decisa: torna, si gira verso lo schermo, si
+    risiede (sedia che rientra);
+  - nuovo agente: entra dal fondo e si siede; licenziato: si alza ed esce.
+- Tocco su un omino (hit test sulla sua etichetta/figura) → apre la sua chat,
+  o la proposta se e' in piedi davanti a te.
+- Etichette nome+stato sopra la testa, disposte senza sovrapporsi.
+- Regola AGENTS.md aggiornata: la scena 3D e il ritorno della camera sono
+  fluidi; LED, cursore e "!" restano a scatti; il misuratore resta a scatti.
+  `prefers-reduced-motion` → niente camminate (teletrasporto alla
+  destinazione), niente ritorno animato della camera.
+
 ## Lasciato al builder
 
 - Formato del diario: verificato `paseo logs <id>` (testo, righe `[User]`,
