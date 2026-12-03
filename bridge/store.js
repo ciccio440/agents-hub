@@ -129,6 +129,7 @@ export function newAgent(input) {
     role: String(input.role || '').slice(0, 80),
     tasks: String(input.tasks || '').slice(0, 400),
     model: String(input.model || '').slice(0, 80),
+    project: '',
     desk,
     variant,
     createdAt: Date.now(),

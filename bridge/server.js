@@ -10,6 +10,7 @@ import { sendPush } from './push.js';
 import { ensureIcons } from './icons.js';
 import { fetchChatModels } from './models.js';
 import { transcribe, MAX_AUDIO_BYTES } from './stt.js';
+import { listDirs, insideRoot } from './projects.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -161,6 +162,38 @@ const server = http.createServer(async (req, res) => {
       store.removeAgent(id);
       broadcast({ type: 'agents', agents: store.getAgents() });
       json(res, 200, { ok: true });
+      return;
+    }
+
+    // Progetto dell'agente: solo cartelle esistenti dentro PROJECTS_ROOT.
+    if (pathname.startsWith('/api/agents/') && req.method === 'PATCH') {
+      const agent = store.getAgent(pathname.slice('/api/agents/'.length));
+      if (!agent) {
+        json(res, 404, { ok: false, message: 'Agente non trovato.' });
+        return;
+      }
+      const body = await readBody(req, 4096);
+      const project = String(body.project || '');
+      if (project && (!config.projectsRoot || !insideRoot(config.projectsRoot, project) || !fs.existsSync(project))) {
+        json(res, 403, { ok: false, message: 'Cartella non valida o fuori da PROJECTS_ROOT.' });
+        return;
+      }
+      store.updateAgent(agent.id, { project: project ? path.resolve(project) : '' });
+      broadcast({ type: 'agents', agents: store.getAgents() });
+      json(res, 200, { ok: true, agent: store.getAgent(agent.id) });
+      return;
+    }
+
+    if (pathname === '/api/fs' && req.method === 'GET') {
+      if (!config.projectsRoot) {
+        json(res, 409, { ok: false, message: 'Imposta PROJECTS_ROOT in .env sul PC per scegliere i progetti.' });
+        return;
+      }
+      try {
+        json(res, 200, listDirs(config.projectsRoot, url.searchParams.get('path') || config.projectsRoot));
+      } catch (error) {
+        json(res, error.status || 400, { ok: false, message: error.message });
+      }
       return;
     }
 

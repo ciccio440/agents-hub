@@ -8,6 +8,7 @@ export const config = {
   host: process.env.HOST || '0.0.0.0',
   accessToken: process.env.ACCESS_TOKEN || generatedToken,
   accessTokenGenerated: !process.env.ACCESS_TOKEN,
+  projectsRoot: process.env.PROJECTS_ROOT || '',
   nim: {
     apiKey: process.env.NVIDIA_API_KEY || '',
     baseUrl: (process.env.NIM_BASE_URL || 'https://integrate.api.nvidia.com/v1').replace(/\/+$/, ''),
