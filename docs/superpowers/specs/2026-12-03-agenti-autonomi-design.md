@@ -26,8 +26,8 @@ scartarla. In piu' una chat veloce e usa-e-getta, senza agente.
 - L'agente che propone non modifica mai file: solo lettura.
 - Nessun merge automatico: il branch resta li', decide l'utente.
 - Nessun caricamento di file dall'iPhone (Safari non sceglie cartelle intere).
-- Non si ricostruisce dentro l'ufficio la UI di Paseo (log, stop, messaggi):
-  per seguire un lavoro si usa l'app Paseo.
+- Non si ricostruisce tutta l'app Paseo: nell'ufficio solo diario, scrivi e
+  ferma del lavoro lanciato da una proposta.
 
 ## Anti-obiettivi (fallimento anche se "funziona")
 
@@ -67,6 +67,12 @@ sono dipendenze npm.
    quello di 5 ore e' ≤ 80%; altrimenti OpenCode con GLM 5.3 Flash. Entrambi
    via Paseo.
 6. **Chat veloce**: si apre da un tasto in alto, sparisce alla chiusura.
+7. **Notifiche raggruppate**: proposte arrivate a meno di un minuto l'una
+   dall'altra → una sola push ("3 nuove proposte: Pixel, Bit, Nova") che apre
+   la lista proposte; una proposta sola → push normale verso la chat
+   dell'agente. Le push di fine lavoro restano singole.
+8. **Lavoro visibile nell'app**: schermata "Lavoro" con diario in diretta,
+   campo per scrivere all'agente e tasto Ferma.
 
 ## Design
 
@@ -114,8 +120,12 @@ README, manifest (`package.json`, `project.godot`, `pyproject.toml`, ...),
 - `data/proposals.json`: `{id, agentId, project, title, why, files, effort,
   prompt, status: pending|discussed|running|done|failed|discarded, createdAt,
   run?: {executor, paseoId, branch, summary}}`.
-- Nuova proposta → `raiseNotice` esistente (omino "!", WS `notice`, push con
-  deep link `/agente/<id>`).
+- Nuova proposta → omino "!" e WS `notice` subito; la push passa da un
+  raccoglitore: attende 60 s dalla prima proposta, poi manda una push sola
+  (una proposta → titolo agente + idea, deep link `/agente/<id>`; piu'
+  proposte → "N nuove proposte: nomi", deep link `/proposte`).
+- Vista "Proposte" nel foglio: elenco delle proposte in attesa e in corso di
+  tutti gli agenti (tocco → chat dell'agente o schermata Lavoro).
 - In chat dell'agente: card della proposta in testa con i tre tasti.
   - **Parliamone**: inserisce la proposta come messaggio di contesto nella
     chat dell'agente e apre il campo.
@@ -138,6 +148,21 @@ README, manifest (`package.json`, `project.godot`, `pyproject.toml`, ...),
 5. Progetto che non e' un repo git → "Realizza" disattivato con spiegazione
    (il worktree e' la protezione del branch principale).
 
+### Schermata "Lavoro"
+
+- Si apre dalla card di una proposta `running`/`done`/`failed` o dalla push di
+  fine lavoro (deep link `/lavoro/<proposalId>`).
+- Diario: il bridge esegue `paseo logs <id> -f` (un processo per lavoro
+  osservato, chiuso quando nessun client guarda piu' e il lavoro e' finito) e
+  inoltra le righe via WS `work:log {proposalId, line}`; all'apertura manda lo
+  storico con `paseo logs <id>`. Righe del testo dell'agente → bolle;
+  righe `[User]` → bolla utente; righe `[Strumento] arg` → riga piccola grigia.
+  LED rosso lampeggiante finche' il lavoro e' attivo.
+- Scrivi: campo + microfono come la chat → WS `work:send` → `paseo send <id> "<testo>"`.
+- Ferma: `paseo stop <id>`; il branch resta, status `failed` con nota "fermato".
+- Argomenti sempre passati come array a `spawn` (mai stringa di shell): il
+  testo dell'utente non diventa mai un comando.
+
 ### Chat veloce
 
 - Tasto nell'header (icona nuova in `dots.js`), apre la vista chat senza
@@ -148,6 +173,8 @@ README, manifest (`package.json`, `project.godot`, `pyproject.toml`, ...),
 
 ## Lasciato al builder
 
+- Formato del diario: verificato `paseo logs <id>` (testo, righe `[User]`,
+  `[Search]`, `[Write] <path>`); controllare anche `--json` e `-f`.
 - Formato esatto dell'output JSON di `paseo run/inspect` (verificarlo con
   una prova vera) e come estrarre l'ultimo messaggio come riassunto.
 - Elenco preciso delle cartelle nascoste nel browser e dei file "segreti".
