@@ -30,3 +30,17 @@ test('buildProposalMessages elenca le idee scartate', () => {
   assert.ok(all.includes('CONTESTO'));
   assert.equal(messages[0].role, 'system');
 });
+
+test('parseProposal in modalita libera non richiede il prompt', () => {
+  const p = parseProposal('{"title":"Scrivere una guida","why":"Aiuta chi arriva"}', { free: true });
+  assert.equal(p.title, 'Scrivere una guida');
+  assert.equal(p.prompt, '');
+});
+
+test('buildProposalMessages senza progetto chiede un\'idea libera dal ruolo', () => {
+  const messages = buildProposalMessages({ name: 'Nova', role: 'scrittore', tasks: 'bozze testi' }, '');
+  const all = messages.map((m) => m.content).join('\n');
+  assert.ok(all.includes('bozze testi'));
+  assert.ok(!all.includes('Riassunto del progetto'));
+  assert.ok(!all.includes('"prompt"'));
+});

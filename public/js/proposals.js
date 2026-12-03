@@ -50,7 +50,7 @@ export function renderProposalCard() {
   const card = document.getElementById('proposal-card');
   const agent = agentById(agentId);
   const p = agentId && proposalFor(agentId);
-  document.getElementById('btn-propose').disabled = !agent?.project || Boolean(openProposalOf(agentId));
+  document.getElementById('btn-propose').disabled = Boolean(openProposalOf(agentId));
   if (!p) {
     card.hidden = true;
     return;
@@ -60,16 +60,17 @@ export function renderProposalCard() {
   const parts = [el('p', 'proposal-status', STATUS[p.status]), el('h3', 'proposal-title', p.title)];
   if (OPEN_PROPOSAL.has(p.status)) {
     if (p.why) parts.push(el('p', 'proposal-why', p.why));
-    const meta = [`Lavoro ${p.effort}`, p.files.length ? `File: ${p.files.join(', ')}` : ''].filter(Boolean).join('. ');
+    const meta = [`Lavoro ${p.effort}`, p.files?.length ? `File: ${p.files.join(', ')}` : ''].filter(Boolean).join('. ');
     parts.push(el('p', 'proposal-meta', meta));
     const actions = el('div', 'proposal-actions');
     actions.append(
       button('Parliamone', 'ghost', () => send({ type: 'proposal:discuss', id: p.id }), p.status === 'discussed'),
       button('Scarta', 'ghost', () => send({ type: 'proposal:discard', id: p.id })),
-      button('Realizza', 'primary', () => send({ type: 'proposal:run', id: p.id }), p.git === false),
+      button('Realizza', 'primary', () => send({ type: 'proposal:run', id: p.id }), !p.project || p.git === false),
     );
     parts.push(actions);
-    if (p.git === false) parts.push(el('p', 'proposal-meta', RESULT['not-git']));
+    if (!p.project) parts.push(el('p', 'proposal-meta', "Idea libera: senza un progetto non c'e' nulla da modificare. Parlane con l'agente."));
+    else if (p.git === false) parts.push(el('p', 'proposal-meta', RESULT['not-git']));
   } else {
     const run = p.run || {};
     const who = EXECUTOR[run.executor] ? `${EXECUTOR[run.executor]}, ` : '';
