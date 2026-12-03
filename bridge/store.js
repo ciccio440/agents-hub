@@ -11,6 +11,7 @@ const files = {
   history: path.join(DATA_DIR, 'history.json'),
   subscriptions: path.join(DATA_DIR, 'subscriptions.json'),
   errors: path.join(DATA_DIR, 'errors.json'),
+  proposals: path.join(DATA_DIR, 'proposals.json'),
 };
 
 function read(file, fallback) {
@@ -33,6 +34,7 @@ const state = {
   history: read(files.history, {}),
   subscriptions: read(files.subscriptions, []),
   errors: read(files.errors, []),
+  proposals: read(files.proposals, []),
 };
 
 const MAX_ERRORS = 200;
@@ -63,8 +65,33 @@ export const store = {
   removeAgent(id) {
     state.agents = state.agents.filter((agent) => agent.id !== id);
     delete state.history[id];
+    state.proposals = state.proposals.filter((proposal) => proposal.agentId !== id);
     write(files.agents, state.agents);
     write(files.history, state.history);
+    write(files.proposals, state.proposals);
+  },
+
+  getProposals() {
+    return state.proposals;
+  },
+
+  getProposal(id) {
+    return state.proposals.find((proposal) => proposal.id === id) || null;
+  },
+
+  addProposal(proposal) {
+    state.proposals.unshift(proposal);
+    if (state.proposals.length > 300) state.proposals.length = 300;
+    write(files.proposals, state.proposals);
+    return proposal;
+  },
+
+  updateProposal(id, patch) {
+    const proposal = this.getProposal(id);
+    if (!proposal) return null;
+    Object.assign(proposal, patch);
+    write(files.proposals, state.proposals);
+    return proposal;
   },
 
   getHistory(agentId) {
