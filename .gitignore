@@ -4,3 +4,4 @@ data/
 public/icons/
 *.log
 .DS_Store
+.superpowers/
