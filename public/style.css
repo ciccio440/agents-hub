@@ -295,17 +295,15 @@ select option {
   background: var(--black);
   box-shadow: inset 0 0 0 1px var(--line);
   overflow: hidden;
-  display: grid;
-  place-items: center;
-  padding: 6px 0;
 }
 
-/* Dimensione e scala intera le imposta public/js/office.js. */
+/* Ufficio 3D (public/js/office.js): si trascina, quindi niente scroll sul canvas. */
 #office {
   display: block;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
+  width: 100%;
+  height: min(46vh, 370px);
   background: var(--black);
+  touch-action: none;
 }
 
 /* --- Card agente ---------------------------------------------------------- */

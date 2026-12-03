@@ -1,5 +1,5 @@
 import { api } from './api.js';
-import { state, setAgents } from './state.js';
+import { state, setAgents, openProposalOf, runningProposalOf } from './state.js';
 import { createOffice } from './office.js';
 import {
   initChat,
@@ -38,12 +38,22 @@ function sendToSocket(payload) {
   if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload));
 }
 
+/** Proposte -> ufficio: chi ha un'idea aperta viene da te, chi la realizza lavora. */
+function applyProposals() {
+  for (const agent of state.agents) {
+    office?.setAway(agent.id, Boolean(openProposalOf(agent.id)));
+    office?.setWorking(agent.id, Boolean(runningProposalOf(agent.id)));
+  }
+}
+
 function applyState(data) {
   if (data.agents) {
     setAgents(data.agents);
     office?.setAgents(data.agents);
     roster?.setAgents(data.agents);
   }
+  if (data.proposals) state.proposals = data.proposals;
+  if (data.agents || data.proposals) applyProposals();
   if (data.push) state.push = data.push;
   if (data.model) state.model = data.model;
 }
@@ -102,11 +112,14 @@ function connect() {
     }
     switch (message.type) {
       case 'hello':
-        applyState({ agents: message.agents, push: message.push });
+        applyState({ agents: message.agents, push: message.push, proposals: message.proposals || [] });
         setStatus('live');
         break;
       case 'agents':
         applyState({ agents: message.agents });
+        break;
+      case 'proposals':
+        applyState({ proposals: message.proposals });
         break;
       case 'agent:state':
         state.agentStates[message.agentId] = message.state;
