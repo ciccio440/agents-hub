@@ -55,7 +55,15 @@ export function setChatMode(next, { title, meta = '', placeholder = "Scrivi all'
   showView('chat');
 }
 
+export function setSheetFull(full) {
+  document.getElementById('sheet').classList.toggle('full', full);
+  const button = document.getElementById('sheet-full');
+  button.setAttribute('aria-pressed', String(full));
+  button.setAttribute('aria-label', full ? 'Riduci' : 'Schermo intero');
+}
+
 export function closeSheet() {
+  setSheetFull(false);
   stopVoice();
   releaseAgent();
   emit('chat:leave', { mode });

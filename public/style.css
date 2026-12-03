@@ -532,6 +532,47 @@ select option {
   background: var(--field);
 }
 
+.sheet-head {
+  justify-content: flex-start;
+}
+
+.sheet-title {
+  flex: 1;
+}
+
+#sheet-full .ic-shrink,
+.sheet.full #sheet-full .ic-expand {
+  display: none;
+}
+
+.sheet.full #sheet-full .ic-shrink {
+  display: grid;
+}
+
+/* Schermo intero: il pannello copre anche l'ufficio e usa tutta l'altezza. */
+.sheet.full {
+  top: 0;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+  padding-top: env(safe-area-inset-top);
+}
+
+.sheet.full .view:not([hidden]) {
+  flex: 1;
+  min-height: 0;
+}
+
+.sheet.full .chat-log {
+  max-height: none;
+}
+
+.sheet.full .log-list,
+.sheet.full .dir-list {
+  max-height: none;
+  flex: 1;
+}
+
 .view {
   display: flex;
   flex-direction: column;

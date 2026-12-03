@@ -14,6 +14,7 @@ import {
   currentAgent,
   closeSheet,
   chatMode,
+  setSheetFull,
 } from './chat.js';
 import { on } from './bus.js';
 import { initProjects, setProjectAgent, renderProjectRow } from './projects.js';
@@ -225,6 +226,7 @@ async function enterApp() {
 }
 
 function wire() {
+  document.getElementById('sheet-full').addEventListener('click', (e) => setSheetFull(e.currentTarget.getAttribute('aria-pressed') !== 'true'));
   document.getElementById('sheet-close').addEventListener('click', () => {
     closeSheet();
     office?.select(null);
