@@ -9,7 +9,8 @@
   },
   "scripts": {
     "start": "node --env-file-if-exists=.env bridge/server.js",
-    "icons": "node bridge/icons.js"
+    "icons": "node bridge/icons.js",
+    "test": "node --test"
   },
   "dependencies": {
     "web-push": "^3.6.7",
