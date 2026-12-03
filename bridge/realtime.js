@@ -7,6 +7,7 @@ import { sendPush } from './push.js';
 import { handleVoiceMessage } from './voice.js';
 import { config, pushEnabled } from './config.js';
 import { proposeNow, visibleProposals } from './scheduler.js';
+import { runProposal, discussProposal, discardProposal } from './executor.js';
 
 const clients = new Set();
 
@@ -156,6 +157,12 @@ function handleMessage(socket, raw) {
   }
   if (type === 'proposal:now') {
     socket.send(JSON.stringify({ type: 'proposal:now', agentId: message.agentId, result: proposeNow(message.agentId) }));
+    return;
+  }
+  if (type === 'proposal:run' || type === 'proposal:discuss' || type === 'proposal:discard') {
+    const id = String(message.id || '');
+    const result = type === 'proposal:run' ? runProposal(id) : (type === 'proposal:discuss' ? discussProposal(id) : discardProposal(id)) ? 'ok' : 'not-open';
+    socket.send(JSON.stringify({ type, id, result }));
     return;
   }
   if (type === 'agent:model') {
