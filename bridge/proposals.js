@@ -54,6 +54,19 @@ export function parseProposal(text) {
   return null;
 }
 
+/** Cio' che l'agente deve ricordare quando parli con lui: mestiere, progetto e idea aperta. */
+export function chatContext(agent, proposals) {
+  const job = jobById(agent.job);
+  const idea = proposals.find((p) => p.agentId === agent.id && OPEN.has(p.status));
+  return [
+    job ? `Mestiere: ${job.label}. ${job.brief}` : '',
+    agent.project ? `Segui il progetto in ${agent.project}.` : '',
+    idea
+      ? `Idea che hai proposto e di cui stiamo parlando: "${idea.title}". ${idea.why} ${idea.files?.length ? `File coinvolti: ${idea.files.join(', ')}.` : ''} Lavoro: ${idea.effort}. Se ti chiedo chiarimenti, spiega proprio questa idea.`
+      : '',
+  ].filter(Boolean).join(' ');
+}
+
 export function hasOpenProposal(agentId) {
   return store.getProposals().some((p) => p.agentId === agentId && OPEN.has(p.status));
 }

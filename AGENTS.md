@@ -40,6 +40,7 @@ Hub personale per agenti IA: un "ufficio" 3D a volumi su canvas con un omino per
 - `bridge/proposals.js` — una proposta per agente: prompt, parsing del JSON, salvataggio in `data/proposals.json`
 - `bridge/scheduler.js` — una proposta ogni 6 ore per agente con progetto (senza progetto non fa nulla), mai 23:00–08:00, al massimo 1 aperta per agente, un'ora di pausa dopo un errore; "Proponi ora"
 - `bridge/queue.js` — anche `Lane(3)`: al massimo 3 agenti elaborano proposte e 3 lavori girano insieme
+- Chat dell'agente: il prompt include mestiere, progetto e l'idea aperta/in discussione (`chatContext` in `bridge/proposals.js`), perche' lo storico scarta un messaggio dell'agente iniziale e il modello altrimenti non la vedrebbe
 - `bridge/jobs.js` — 10 mestieri (UI, UX, ideatore di giochi, artista…) da scegliere dopo il progetto: orientano le idee dell'agente (`agent.job`)
 - `bridge/executor.js` — Realizza: legge i limiti di Claude, sceglie Claude Code o GLM, lancia `paseo run` in un worktree sul branch `hub/<slug>`, controlla lo stato ogni 15 s, push a fine lavoro
 - `bridge/paseo.js` — avvio della CLI Paseo (`node` + script, niente shell) · `bridge/worklog.js` — diario `paseo logs -f` inoltrato via WS, scrivi e ferma

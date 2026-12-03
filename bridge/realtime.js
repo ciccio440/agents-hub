@@ -10,6 +10,7 @@ import { proposeNow, visibleProposals } from './scheduler.js';
 import { runProposal, discussProposal, discardProposal } from './executor.js';
 import { openWork, closeWork, sendToWork, stopWork } from './worklog.js';
 import { quickMessages } from './quick.js';
+import { chatContext } from './proposals.js';
 
 const clients = new Set();
 
@@ -71,6 +72,7 @@ function buildMessages(agent, history) {
     `Sei "${agent.name}", un agente del mio ufficio.`,
     agent.role ? `Ruolo: ${agent.role}.` : '',
     agent.tasks ? `Compiti: ${agent.tasks}.` : '',
+    chatContext(agent, store.getProposals()),
     'Rispondi in italiano, in modo breve e concreto.',
   ]
     .filter(Boolean)

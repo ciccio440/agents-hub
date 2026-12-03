@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseProposal, buildProposalMessages } from '../bridge/proposals.js';
+import { parseProposal, buildProposalMessages, chatContext } from '../bridge/proposals.js';
 import { JOBS } from '../bridge/jobs.js';
 
 test('parseProposal legge il JSON anche dentro un blocco ```json', () => {
@@ -45,4 +45,18 @@ test('buildProposalMessages usa il mestiere scelto', () => {
   assert.ok(messages[0].content.includes(job.label));
   const senza = buildProposalMessages({ name: 'Nova', role: 'scrittore', tasks: '', job: '' }, 'CONTESTO');
   assert.ok(!senza[0].content.includes(job.brief));
+});
+
+test('chatContext porta in chat mestiere, progetto e idea in discussione', () => {
+  const agent = { id: 'a', job: 'game', project: 'D:\godot\sci_race' };
+  const proposals = [
+    { agentId: 'a', status: 'discarded', title: 'Vecchia', why: 'x', files: [], effort: 'piccolo' },
+    { agentId: 'a', status: 'discussed', title: 'Passione del vento', why: 'Premia le linee strette', files: ['scripts/ui/'], effort: 'medio' },
+  ];
+  const text = chatContext(agent, proposals);
+  assert.ok(text.includes('Ideatore di giochi'));
+  assert.ok(text.includes('sci_race'));
+  assert.ok(text.includes('Passione del vento') && text.includes('Premia le linee strette') && text.includes('scripts/ui/'));
+  assert.ok(!text.includes('Vecchia'));
+  assert.equal(chatContext({ id: 'b', job: '', project: '' }, []), '');
 });
