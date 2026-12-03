@@ -1,7 +1,7 @@
 // Strategia: NETWORK-FIRST per i file dell'app. La cache serve solo come
 // fallback offline, così modifiche a JS/CSS/HTML si vedono subito al reload
 // (la cache-first causava file vecchi serviti per giorni).
-const CACHE = 'hub-v3';
+const CACHE = 'hub-v4';
 
 const SHELL = [
   '/',
@@ -71,7 +71,7 @@ self.addEventListener('push', (event) => {
   } catch {
     payload = { body: event.data ? event.data.text() : '' };
   }
-  const target = payload.agentId ? `/agente/${payload.agentId}` : '/';
+  const target = payload.url || (payload.agentId ? `/agente/${payload.agentId}` : '/');
   event.waitUntil(
     self.registration.showNotification(payload.title || 'HUB // UFFICIO', {
       body: payload.body || '',

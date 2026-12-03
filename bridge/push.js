@@ -7,9 +7,9 @@ if (pushEnabled) {
 }
 
 /** Invia una notifica Web Push a tutte le subscription salvate. */
-export async function sendPush({ title, body, agentId = null, tag = 'hub' }) {
+export async function sendPush({ title, body, agentId = null, url = '', tag = 'hub' }) {
   if (!pushEnabled) return { sent: 0, disabled: true };
-  const payload = JSON.stringify({ title, body, agentId, tag, at: Date.now() });
+  const payload = JSON.stringify({ title, body, agentId, url, tag, at: Date.now() });
   let sent = 0;
   for (const subscription of store.getSubscriptions()) {
     try {

@@ -68,8 +68,8 @@ function readBytes(req, limit) {
 
 function serveStatic(req, res, pathname) {
   let relative = decodeURIComponent(pathname);
-  // Deep link della push (/agente/<id>): stessa app, il routing lo fa app.js.
-  if (relative.endsWith('/') || relative.startsWith('/agente/')) relative = '/index.html';
+  // Deep link della push (/agente/<id>, /lavoro/<id>, /proposte): stessa app, il routing lo fa app.js.
+  if (relative.endsWith('/') || /^\/(agente|lavoro)\/|^\/proposte$/.test(relative)) relative = '/index.html';
   const file = path.resolve(PUBLIC_DIR, `.${relative}`);
   if (!file.startsWith(PUBLIC_DIR)) {
     res.writeHead(403).end('forbidden');
