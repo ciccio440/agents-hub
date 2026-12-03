@@ -8,6 +8,7 @@ import { handleVoiceMessage } from './voice.js';
 import { config, pushEnabled } from './config.js';
 import { proposeNow, visibleProposals } from './scheduler.js';
 import { runProposal, discussProposal, discardProposal } from './executor.js';
+import { openWork, closeWork, sendToWork, stopWork } from './worklog.js';
 
 const clients = new Set();
 
@@ -165,6 +166,20 @@ function handleMessage(socket, raw) {
     socket.send(JSON.stringify({ type, id, result }));
     return;
   }
+  if (type === 'work:open') {
+    openWork(socket, String(message.proposalId || ''));
+    return;
+  }
+  if (type === 'work:close') {
+    closeWork(socket, String(message.proposalId || ''));
+    return;
+  }
+  if (type === 'work:send' || type === 'work:stop') {
+    const proposalId = String(message.proposalId || '');
+    const job = type === 'work:send' ? sendToWork(proposalId, message.text) : stopWork(proposalId);
+    job.then((result) => socket.send(JSON.stringify({ type, proposalId, result })));
+    return;
+  }
   if (type === 'agent:model') {
     const agent = store.getAgent(message.agentId);
     if (agent) {
@@ -208,7 +223,10 @@ export function attachRealtime(server) {
       }),
     );
     socket.on('message', (raw) => handleMessage(socket, raw));
-    socket.on('close', () => clients.delete(socket));
+    socket.on('close', () => {
+      clients.delete(socket);
+      closeWork(socket);
+    });
     socket.on('error', () => clients.delete(socket));
   });
 
