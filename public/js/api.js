@@ -29,5 +29,13 @@ export const api = {
   models: ({ refresh } = {}) => request(`/api/models${refresh ? '?refresh=1' : ''}`),
   history: (agentId) => request(`/api/history?agent=${encodeURIComponent(agentId)}`),
   errors: () => request('/api/errors'),
+  /** PCM Int16 16 kHz -> { text }. */
+  stt: async (pcm) => {
+    const response = await fetch('/api/stt', { method: 'POST', credentials: 'same-origin', body: pcm });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) throw Object.assign(new Error(payload?.message || `HTTP ${response.status}`), { status: response.status, kind: payload?.kind });
+    return payload;
+  },
+  voiceLog: (message) => request('/api/voice-log', { method: 'POST', body: { message } }),
   subscribePush: (subscription) => request('/api/push/subscribe', { method: 'POST', body: subscription }),
 };

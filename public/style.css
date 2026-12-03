@@ -602,6 +602,7 @@ select option {
 }
 
 .chat-form {
+  position: relative;
   display: flex;
   gap: 8px;
 }
@@ -623,15 +624,80 @@ select option {
   flex: none;
 }
 
+.chat-form .mic {
+  width: 48px;
+  min-height: 48px;
+  flex: none;
+  background: var(--field);
+}
+
+/* Dettatura attiva: tasto invertito, come una card in primo piano. */
+.chat-form .mic[aria-pressed='true'] {
+  background: var(--white);
+  color: var(--black);
+}
+
+.voice-panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 12px);
+  padding: 14px 16px 12px;
+  box-shadow: 0 0 0 1px var(--line);
+  border-radius: var(--r-field);
+  background: var(--black);
+}
+
+.voice-meter svg {
+  display: block;
+  width: 100%;
+  height: min(120px, 11vh); /* iPhone SE: il pannello non copre l'intestazione della chat */
+}
+
+/* Testo trascritto dal vivo, sopra le colonne: due righe, si vede la parte piu' recente. */
+.voice-text {
+  margin: 0 0 12px;
+  min-height: 2.6em;
+  font-size: 17px;
+  line-height: 1.3;
+  color: var(--white);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.voice-text:empty::before {
+  content: 'Parla pure, il testo compare qui.';
+  color: var(--muted);
+}
+
+svg .dot-dim {
+  fill: var(--dim);
+}
+
+svg .dot-red {
+  fill: var(--red);
+}
+
+.voice-caption {
+  margin: 10px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.voice-caption .led {
+  display: inline-block;
+  animation: blink 1s steps(1, end) infinite;
+}
+
 .row-actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-}
-
-.note {
-  color: var(--muted);
-  font-size: 12px;
 }
 
 .stack {

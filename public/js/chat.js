@@ -2,6 +2,7 @@ import { api } from './api.js';
 import { state, agentById } from './state.js';
 import { setModelFor } from './models.js';
 import { setDots } from './dots.js';
+import { stopVoice } from './voice.js';
 
 let send = () => {};
 let currentAgentId = null;
@@ -30,6 +31,7 @@ function releaseAgent() {
 }
 
 export function closeSheet() {
+  stopVoice();
   releaseAgent();
   document.getElementById('sheet').hidden = true;
 }
@@ -62,6 +64,7 @@ function finishPending(note) {
 }
 
 export async function openChat(agentId) {
+  stopVoice();
   if (agentId !== currentAgentId && !document.getElementById('sheet').hidden) releaseAgent();
   currentAgentId = agentId;
   const agent = agentById(agentId);

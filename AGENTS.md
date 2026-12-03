@@ -11,7 +11,7 @@ Hub personale per agenti IA: un "ufficio" in pixel art su canvas (160x120) con u
 - **Segreti solo in `.env`** (mai committato): `NVIDIA_API_KEY`, `ACCESS_TOKEN`, `VAPID_*`. MAI nel frontend, MAI in README/AGENTS.
 - **Tema scuro sempre**: `color-scheme: dark`, `background_color`/`theme_color` del manifest scuri, `html/body` scuri nel CSS. Mai sfondo chiaro, nemmeno durante il caricamento (no flash), mai `prefers-color-scheme: light`.
 - **Palette (Nothing OS)**: fondo nero OLED `#000000`, card `#141414`, campi `#1F1F1F`, testo `#FFFFFF`, secondario `#8C8C8C`, linee `#262626`/`#3A3A3A`. Rosso Nothing `#D71921` = accento: LED "live", agente al lavoro, azione principale. Gli **errori** non usano un colore a parte: blocco **invertito** (bianco, testo nero) + LED rosso che **lampeggia**. Le notifiche normali sono card scure con LED fisso.
-- **Zero transizioni morbide**: niente `transition`, niente animazioni fluide; solo lampeggi a scatti (`steps(1)`) di LED e cursore. `prefers-reduced-motion` li spegne.
+- **Zero transizioni morbide**: niente `transition`, niente animazioni fluide; solo lampeggi a scatti (`steps(1)`) di LED e cursore, e il misuratore della dettatura (colonne di punti interi aggiornate a scatti ogni ~90 ms, mai interpolate). `prefers-reduced-motion` spegne i lampeggi, non il misuratore: e' un indicatore di livello della voce.
 - **Pixel art nel codice**: sprite e font 3x5 della scena in `public/js/sprites.js` (omini a guscio bianco, visore nero, LED rossi); font a matrice di punti 5x7 e icone in `public/js/dots.js` (SVG di cerchi). Nessun file di font o immagine esterna. Le uniche immagini sono le icone PWA, generate a runtime da `bridge/icons.js` (in `public/icons/`, gitignored: non committarle).
 - **Canvas**: 160x120 nativo, `image-rendering: pixelated`, ciclo a 120 ms (~8 fps). Non aumentare la risoluzione nativa né ingrandire con `ctx.scale`.
 - **Il bridge non va esposto su internet**: gira su localhost/Tailscale e l'accesso passa dal token `ACCESS_TOKEN` → cookie di sessione firmato.
@@ -35,9 +35,11 @@ Hub personale per agenti IA: un "ufficio" in pixel art su canvas (160x120) con u
 - `bridge/auth.js` — token + cookie di sessione stateless (HMAC)
 - `bridge/push.js` — Web Push (web-push) · `bridge/icons.js` — PNG generati nel codice
 - `bridge/claude.js` — placeholder Claude Code headless, disattivato (`CLAUDE_CODE_ENABLED=false`)
-- `bridge/voice.js` — solo hook STT/TTS (non implementati)
+- `bridge/stt.js` — dettatura: PCM 16 kHz → testo con Whisper large v3 ospitato da NVIDIA (Riva gRPC su `grpc.nvcf.nvidia.com`, HTTP/2 di Node + protobuf a mano, nessuna dipendenza)
+- `bridge/voice.js` — solo hook TTS (non implementato)
 - `public/js/office.js` — scena canvas isometrica, 4 scrivanie (`DESKS`, allineate a `MAX_DESKS`) · `public/js/sprites.js` — pixel art e font
 - `public/js/dots.js` — font a puntini 5x7 + icone · `public/js/roster.js` — glyph bar (un LED per scrivania) e card agente
+- `public/js/voice.js` — dettatura: un solo `getUserMedia` alimenta misuratore e registrazione (ricampionata a 16 kHz), ogni ~2 s una trascrizione parziale compare sopra le colonne, allo stop quella finale va nel campo (non parte da sola). Se il microfono non registra o arriva muto, la diagnostica (stato del contesto audio, campioni, traccia, versione iOS) va in `POST /api/voice-log` → log errori "Dettatura". Niente Web Speech API: nelle PWA installate su iPhone non funziona
 - `public/js/chat.js`, `agents.js`, `errors.js`, `push.js`, `voice.js`, `api.js`, `state.js`, `bus.js`, `app.js` — client
 
 ## Protocollo WebSocket (`/ws`, cookie di sessione obbligatorio)
@@ -59,6 +61,7 @@ Hub personale per agenti IA: un "ufficio" in pixel art su canvas (160x120) con u
 - **Coda seriale**: mai più di una richiesta in contemporanea (`bridge/queue.js`).
 - Retry automatico **solo** su 429, timeout e rotazione backend (404 "Function not found for account"): max 3 tentativi, backoff esponenziale (~1s, ~2s). 401/403 non si ritentano.
 - La rotazione backend di NVIDIA e' transitoria: lo stesso modello risponde 200 al tentativo successivo, quindi va ritentata.
+- **Dettatura**: `POST /api/stt` (sessione obbligatoria, corpo = PCM Int16 mono 16 kHz grezzo, max 30 s → 413). Whisper su NVCF, function-id in `bridge/stt.js`, stessa `NVIDIA_API_KEY`. Non passa dalla coda seriale della chat: una risposta lunga non deve bloccare la dettatura. Gli errori finiscono in `data/errors.json` come "Dettatura".
 - Claude Code headless è un segnaposto isolato: non chiamarlo finché `CLAUDE_CODE_ENABLED` non è `true`.
 
 ## Errori, log, notifiche
@@ -76,6 +79,7 @@ Hub personale per agenti IA: un "ufficio" in pixel art su canvas (160x120) con u
 - Widget arrotondati con raggi per gerarchia: widget 24px, card agente 20px, campi 14px, tasti a pillola. Niente ombre, niente gradienti decorativi.
 - La **glyph bar** in alto è l'elemento distintivo: 4 LED (uno per scrivania). Spento = libera, bianco = agente libero, rosso = al lavoro, rosso lampeggiante = errore.
 - Le scrivanie libere nella griglia sono il tasto per assumere un agente (non c'è un "+" flottante).
+- Dettatura: tasto microfono accanto all'invio (invertito mentre ascolta). Il pannello sopra il campo mostra colonne verticali di punti dalla riga centrale: piene al centro (colonna rossa), sempre piu' calme ai lati. Il pannello e' sovrapposto, non nel flusso: il tasto non si sposta sotto il dito. Sopra le colonne il testo trascritto dal vivo. Secondo tocco = ferma e trascrivi ("Trascrivo…"); invio, chiusura chat o app in background = annulla senza trascrivere.
 - Tasti di almeno 44px; campi a 16px (niente zoom iOS).
 - Ogni elemento deve avere uno scopo; se non serve, toglilo.
 
@@ -85,4 +89,5 @@ Hub personale per agenti IA: un "ufficio" in pixel art su canvas (160x120) con u
 2. Card "Scrivania libera" → crea un agente: deve entrare dalla porta e sedersi alla scrivania (con 4 agenti l'ufficio è pieno: licenziane uno dalla chat).
 3. Tocca l'omino o la sua card → si apre la chat; senza `NVIDIA_API_KEY` deve comparire il banner invertito "Chiave non valida".
 4. Tasto lista → l'errore deve comparire nel log consultabile.
-5. `tailscale serve --bg 8080` → apri l'URL HTTPS dall'iPhone, "Aggiungi alla schermata Home", poi la campanella.
+5. In chat tocca il microfono, parla, ritocca: le colonne si muovono con la voce, poi "Trascrivo…" e il testo compare nel campo (l'indicatore del microfono del sistema si spegne).
+6. `tailscale serve --bg 8080` → apri l'URL HTTPS dall'iPhone, "Aggiungi alla schermata Home", poi la campanella.

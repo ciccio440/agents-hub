@@ -13,6 +13,7 @@ const KIND_TEXT = {
   unknown: 'Errore',
   push: 'Notifiche',
   notifica: 'Notifica',
+  voice: 'Dettatura',
 };
 
 export function initErrors() {

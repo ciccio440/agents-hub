@@ -9,6 +9,7 @@ import { attachRealtime, broadcast } from './realtime.js';
 import { sendPush } from './push.js';
 import { ensureIcons } from './icons.js';
 import { fetchChatModels } from './models.js';
+import { transcribe, MAX_AUDIO_BYTES } from './stt.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -36,25 +37,30 @@ function json(res, status, body, headers = {}) {
 }
 
 function readBody(req, limit = 256 * 1024) {
+  return readBytes(req, limit).then((buffer) => {
+    try {
+      return buffer.length ? JSON.parse(buffer.toString('utf8')) : {};
+    } catch {
+      throw new Error('invalid json');
+    }
+  });
+}
+
+function readBytes(req, limit) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
     req.on('data', (chunk) => {
       size += chunk.length;
       if (size > limit) {
+        // Scarta il resto senza chiudere il socket: cosi' il client riceve la risposta (413).
+        chunks.length = 0;
         reject(new Error('body too large'));
-        req.destroy();
         return;
       }
       chunks.push(chunk);
     });
-    req.on('end', () => {
-      try {
-        resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {});
-      } catch {
-        reject(new Error('invalid json'));
-      }
-    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
     req.on('error', reject);
   });
 }
@@ -167,6 +173,39 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/history' && req.method === 'GET') {
       const agentId = url.searchParams.get('agent') || '';
       json(res, 200, { messages: store.getHistory(agentId) });
+      return;
+    }
+
+    // Dettatura: PCM 16 bit mono 16 kHz grezzo -> testo (Whisper NVIDIA). Fuori dalla coda
+    // della chat: una risposta lunga in streaming non deve bloccare la trascrizione.
+    if (pathname === '/api/stt' && req.method === 'POST') {
+      let pcm;
+      try {
+        pcm = await readBytes(req, MAX_AUDIO_BYTES);
+      } catch {
+        json(res, 413, { ok: false, message: 'Audio troppo lungo: massimo 30 secondi.' });
+        return;
+      }
+      if (pcm.length < 3200 || pcm.length % 2) {
+        json(res, 400, { ok: false, message: 'Audio troppo corto.' });
+        return;
+      }
+      try {
+        json(res, 200, { text: await transcribe(pcm) });
+      } catch (error) {
+        const kind = error.kind || 'unknown';
+        store.addError({ at: Date.now(), agentId: null, agentName: 'Dettatura', kind, message: error.message });
+        json(res, 502, { ok: false, kind, message: error.message });
+      }
+      return;
+    }
+
+    // Problemi del microfono visti dal client (iPhone): finiscono nel log errori consultabile.
+    if (pathname === '/api/voice-log' && req.method === 'POST') {
+      const body = await readBody(req, 4096);
+      const message = String(body.message || '').slice(0, 500);
+      if (message) store.addError({ at: Date.now(), agentId: null, agentName: 'Dettatura', kind: 'voice', message });
+      json(res, 200, { ok: true });
       return;
     }
 

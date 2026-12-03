@@ -237,7 +237,7 @@ async function boot() {
   initAgents();
   initErrors();
   initPush();
-  initVoice({ send: sendToSocket });
+  initVoice();
   wire();
   setStatus('boot');
 

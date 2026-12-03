@@ -74,13 +74,17 @@
           </div>
           <div id="chat-log" class="chat-log"></div>
           <form id="chat-form" class="chat-form">
+            <!-- Sopra la chat, non nel flusso: il tasto microfono non si sposta mentre lo tocchi. -->
+            <div id="voice-panel" class="voice-panel" hidden>
+              <p id="voice-text" class="voice-text" aria-live="polite"></p>
+              <div id="voice-meter" class="voice-meter"></div>
+              <p class="voice-caption"><i class="led"></i><span id="voice-caption"></span></p>
+            </div>
             <input id="chat-input" type="text" placeholder="Scrivi all'agente" autocomplete="off" enterkeyhint="send" aria-label="Messaggio" />
+            <button id="btn-voice" class="icon-btn mic" type="button" aria-label="Detta il messaggio" aria-pressed="false"><span data-icon="mic"></span></button>
             <button type="submit" class="send" aria-label="Invia"><span data-icon="send"></span></button>
           </form>
           <div class="row-actions">
-            <!-- Voce: hook pronto in voice.js, nascosto finche' STT/TTS non esistono. -->
-            <button id="btn-voice" type="button" hidden>Voce</button>
-            <span id="voice-note" class="note" hidden></span>
             <button id="btn-fire" class="pill ghost" type="button">Licenzia</button>
           </div>
         </div>
