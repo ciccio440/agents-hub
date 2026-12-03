@@ -9,6 +9,7 @@ import { config, pushEnabled } from './config.js';
 import { proposeNow, visibleProposals } from './scheduler.js';
 import { runProposal, discussProposal, discardProposal } from './executor.js';
 import { openWork, closeWork, sendToWork, stopWork } from './worklog.js';
+import { quickMessages } from './quick.js';
 
 const clients = new Set();
 
@@ -45,7 +46,7 @@ export async function raiseNotice(agentId, message, { kind = 'notice' } = {}) {
  * con ruoli non alternati, quindi accorpiamo i 'user' consecutivi in uno
  * solo e alterniamo correttamente user/assistant.
  */
-function normalizeHistory(history) {
+export function normalizeHistory(history) {
   const out = [];
   for (const message of history) {
     const role = message.role === 'assistant' ? 'assistant' : 'user';
@@ -135,6 +136,22 @@ async function handleChat(socket, { agentId, message }) {
   }
 }
 
+/** Chat veloce: risposta solo a chi l'ha chiesta, niente in data/. */
+async function handleQuick(socket, { model, messages }) {
+  const reply = (payload) => socket.readyState === WebSocket.OPEN && socket.send(JSON.stringify(payload));
+  const history = quickMessages(messages);
+  if (history.length < 2) return;
+  try {
+    const full = await queue.run(() =>
+      withRetry(() => streamChat({ model: String(model || '') || undefined, messages: history, onDelta: (delta) => reply({ type: 'quick:delta', delta }) }), { attempts: 3 }),
+    );
+    reply({ type: 'quick:done', message: full });
+  } catch (error) {
+    const kind = error.kind || 'unknown';
+    reply({ type: 'quick:error', error: { kind, message: error.message || ERROR_MESSAGES[kind] || ERROR_MESSAGES.unknown } });
+  }
+}
+
 function handleMessage(socket, raw) {
   let message;
   try {
@@ -150,6 +167,10 @@ function handleMessage(socket, raw) {
   }
   if (type === 'chat') {
     handleChat(socket, message);
+    return;
+  }
+  if (type === 'chat:quick') {
+    handleQuick(socket, message);
     return;
   }
   if (type === 'agent:state') {
