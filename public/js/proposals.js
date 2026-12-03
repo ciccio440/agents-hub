@@ -57,8 +57,17 @@ export function renderProposalCard() {
   }
   card.hidden = false;
   card.dataset.status = p.status;
+  card.classList.toggle('compact', p.status === 'discussed');
   const parts = [el('p', 'proposal-status', STATUS[p.status]), el('h3', 'proposal-title', p.title)];
-  if (OPEN_PROPOSAL.has(p.status)) {
+  if (p.status === 'discussed') {
+    // Il testo dell'idea e' gia' in chat: restano solo le due decisioni.
+    const actions = el('div', 'proposal-actions');
+    actions.append(
+      button('Scarta', 'ghost', () => send({ type: 'proposal:discard', id: p.id })),
+      button('Realizza', 'primary', () => send({ type: 'proposal:run', id: p.id }), !p.project || p.git === false),
+    );
+    parts.push(actions);
+  } else if (OPEN_PROPOSAL.has(p.status)) {
     if (p.why) parts.push(el('p', 'proposal-why', p.why));
     const meta = [`Lavoro ${p.effort}`, p.files?.length ? `File: ${p.files.join(', ')}` : ''].filter(Boolean).join('. ');
     parts.push(el('p', 'proposal-meta', meta));

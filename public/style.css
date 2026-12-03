@@ -864,6 +864,19 @@ svg .dot-red {
   box-shadow: inset 0 0 0 1px var(--red);
 }
 
+.proposal.compact {
+  padding: 10px 14px;
+  gap: 4px;
+}
+
+.proposal.compact .proposal-title {
+  font-size: 14px;
+}
+
+.proposal.compact .proposal-actions .pill {
+  min-height: 36px;
+}
+
 .proposal-status {
   margin: 0;
   font-size: 12px;
