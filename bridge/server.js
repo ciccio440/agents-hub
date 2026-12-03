@@ -4,10 +4,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config, pushEnabled } from './config.js';
 import { createSession, clearCookie, getSession, validSession, sessionCookie, tokenMatches } from './auth.js';
-import { store, newAgent } from './store.js';
+import { store, newAgent, MAX_DESKS } from './store.js';
 import { attachRealtime, broadcast } from './realtime.js';
 import { sendPush } from './push.js';
 import { ensureIcons } from './icons.js';
+import { fetchChatModels } from './models.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -60,7 +61,8 @@ function readBody(req, limit = 256 * 1024) {
 
 function serveStatic(req, res, pathname) {
   let relative = decodeURIComponent(pathname);
-  if (relative.endsWith('/')) relative += 'index.html';
+  // Deep link della push (/agente/<id>): stessa app, il routing lo fa app.js.
+  if (relative.endsWith('/') || relative.startsWith('/agente/')) relative = '/index.html';
   const file = path.resolve(PUBLIC_DIR, `.${relative}`);
   if (!file.startsWith(PUBLIC_DIR)) {
     res.writeHead(403).end('forbidden');
@@ -133,10 +135,32 @@ const server = http.createServer(async (req, res) => {
         json(res, 400, { ok: false, message: 'Nome agente obbligatorio.' });
         return;
       }
+      if (store.getAgents().length >= MAX_DESKS) {
+        json(res, 409, { ok: false, message: `Ufficio pieno (${MAX_DESKS} scrivanie): licenzia un agente.` });
+        return;
+      }
       const agent = newAgent(body);
       store.addAgent(agent);
       broadcast({ type: 'agents', agents: store.getAgents() });
       json(res, 200, { ok: true, agent });
+      return;
+    }
+
+    if (pathname.startsWith('/api/agents/') && req.method === 'DELETE') {
+      const id = pathname.slice('/api/agents/'.length);
+      if (!store.getAgent(id)) {
+        json(res, 404, { ok: false, message: 'Agente non trovato.' });
+        return;
+      }
+      store.removeAgent(id);
+      broadcast({ type: 'agents', agents: store.getAgents() });
+      json(res, 200, { ok: true });
+      return;
+    }
+
+    if (pathname === '/api/models' && req.method === 'GET') {
+      const models = await fetchChatModels({ force: url.searchParams.get('refresh') === '1' });
+      json(res, 200, { models, default: config.nim.defaultModel });
       return;
     }
 

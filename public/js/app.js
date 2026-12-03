@@ -8,14 +8,17 @@ import {
   handleDelta,
   handleDone,
   handleRetryNotice,
+  handleError,
+  abortPending,
   retryLast,
   currentAgent,
   closeSheet,
 } from './chat.js';
 import { initAgents } from './agents.js';
-import { initErrors, showBanner } from './errors.js';
+import { initErrors, showBanner, hideBanner } from './errors.js';
 import { initPush } from './push.js';
 import { initVoice } from './voice.js';
+import { registerModelSelect, loadModels, setModelFor } from './models.js';
 
 let socket = null;
 let office = null;
@@ -41,15 +44,48 @@ function retryAgent(agentId) {
   retryLast(agentId);
 }
 
+const OFFLINE_TEXT = '[disconnected] Bridge non raggiungibile: controlla che il PC e il processo Node siano accesi.';
+let failures = 0;
+let reconnectTimer = null;
+let stopped = false;
+
+/** Sessione scaduta o logout: niente piu' tentativi, si torna al login. */
+function showLogin(message = '') {
+  stopped = true;
+  clearTimeout(reconnectTimer);
+  socket?.close();
+  document.getElementById('app').hidden = true;
+  document.getElementById('login').hidden = false;
+  document.getElementById('login-error').textContent = message;
+}
+
+// iOS chiude il socket quando la PWA va in background: si riconnette da solo,
+// il banner compare solo dopo 3 tentativi falliti di fila.
 function connect() {
+  if (stopped) return;
+  if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) return;
+  clearTimeout(reconnectTimer);
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  socket = new WebSocket(`${protocol}//${location.host}/ws`);
-  socket.addEventListener('open', () => setStatus('[LINK]'));
-  socket.addEventListener('close', () => {
-    setStatus('[OFFLINE]');
-    showBanner('Bridge disconnesso: riavvia il processo Node.');
+  const ws = new WebSocket(`${protocol}//${location.host}/ws`);
+  socket = ws;
+  ws.addEventListener('open', () => {
+    failures = 0;
+    setStatus('[LINK]');
+    if (document.getElementById('banner-text').textContent === OFFLINE_TEXT) hideBanner();
   });
-  socket.addEventListener('message', (event) => {
+  ws.addEventListener('close', () => {
+    if (stopped || socket !== ws) return;
+    failures += 1;
+    setStatus('[OFFLINE]');
+    abortPending();
+    // Il bridge risponde ma rifiuta la sessione (cookie scaduto o token cambiato).
+    api.state().catch((error) => {
+      if (error.status === 401) showLogin('SESSIONE SCADUTA: RIENTRA COL TOKEN');
+    });
+    if (failures === 3) showBanner(OFFLINE_TEXT);
+    reconnectTimer = setTimeout(connect, Math.min(1000 * 2 ** (failures - 1), 15000));
+  });
+  ws.addEventListener('message', (event) => {
     let message;
     try {
       message = JSON.parse(event.data);
@@ -77,15 +113,20 @@ function connect() {
         handleRetryNotice(message.agentId, message.attempt);
         break;
       case 'error':
+        handleError(message.agentId);
         showBanner(`[${message.error.kind}] ${message.error.message}`, {
           onRetry: message.agentId ? () => retryAgent(message.agentId) : null,
         });
         break;
-      case 'notice':
+      case 'notice': {
+        // Le notice nate da un errore portano il tipo d'errore: rosse e con [RIPROVA].
+        const isError = Boolean(message.kind) && message.kind !== 'notice';
         showBanner(`[${message.kind || 'notifica'}] ${message.message}`, {
-          onRetry: message.agentId ? () => retryAgent(message.agentId) : null,
+          onRetry: isError && message.agentId ? () => retryAgent(message.agentId) : null,
+          notice: !isError,
         });
         break;
+      }
       default:
         break;
     }
@@ -112,6 +153,8 @@ async function enterApp() {
   applyState(data);
   document.getElementById('login').hidden = true;
   document.getElementById('app').hidden = false;
+  stopped = false;
+  failures = 0;
   connect();
   routeAgent();
 }
@@ -119,6 +162,7 @@ async function enterApp() {
 function wire() {
   document.getElementById('sheet-close').addEventListener('click', () => {
     closeSheet();
+    office?.select(null);
     history.pushState({}, '', '/');
   });
 
@@ -135,8 +179,8 @@ function wire() {
     if (!agent) return;
     sendToSocket({ type: 'agent:model', agentId: agent.id, model: event.target.value.trim() });
   });
-
   document.getElementById('btn-logout').addEventListener('click', async () => {
+    stopped = true;
     await api.logout().catch(() => {});
     socket?.close();
     location.reload();
@@ -155,10 +199,17 @@ function wire() {
   });
 
   window.addEventListener('popstate', routeAgent);
+
+  // Ritorno dal background: riconnessione immediata, senza aspettare il backoff.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && !document.getElementById('app').hidden) connect();
+  });
 }
 
 async function boot() {
   office = createOffice(document.getElementById('office'), { onSelect: selectAgent });
+  registerModelSelect('chat-model');
+  registerModelSelect('create-model');
   initChat({ send: sendToSocket });
   initAgents();
   initErrors();
@@ -177,6 +228,10 @@ async function boot() {
     document.getElementById('login').hidden = false;
     document.getElementById('app').hidden = true;
   }
+
+  // L'elenco modelli arriva da NVIDIA: si carica dopo il login, in modo che
+  // la select sia gia' popolata quando l'utente apre la chat.
+  loadModels().catch(() => {});
 }
 
 boot();

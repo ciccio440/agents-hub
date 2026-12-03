@@ -33,6 +33,35 @@ export async function raiseNotice(agentId, message, { kind = 'notice' } = {}) {
   });
 }
 
+/**
+ * Normalizza lo storico per l'API.
+ *
+ * Lo storico puo' contenere due messaggi 'user' consecutivi: accade quando
+ * una chiamata al modello fallisce (429/timeout) dopo che il messaggio
+ * utente e' gia' stato salvato. Molti modelli rifiutano con 400 un history
+ * con ruoli non alternati, quindi accorpiamo i 'user' consecutivi in uno
+ * solo e alterniamo correttamente user/assistant.
+ */
+function normalizeHistory(history) {
+  const out = [];
+  for (const message of history) {
+    const role = message.role === 'assistant' ? 'assistant' : 'user';
+    const content = String(message.content || '').trim();
+    if (!content) continue;
+    const last = out[out.length - 1];
+    if (last && last.role === role) {
+      // Due 'user' di fila: unificati nello stesso turno.
+      if (role === 'user') last.content = `${last.content}\n${content}`;
+      continue;
+    }
+    out.push({ role, content });
+  }
+  // La conversazione deve iniziare con 'user': uno 'assistant' iniziale
+  // viene scartato.
+  while (out.length && out[0].role !== 'user') out.shift();
+  return out;
+}
+
 function buildMessages(agent, history) {
   const system = [
     `Sei "${agent.name}", un agente del mio ufficio.`,
@@ -42,7 +71,8 @@ function buildMessages(agent, history) {
   ]
     .filter(Boolean)
     .join(' ');
-  return [{ role: 'system', content: system }, ...history.map((m) => ({ role: m.role, content: m.content }))];
+  const clean = normalizeHistory(history);
+  return [{ role: 'system', content: system }, ...clean];
 }
 
 async function handleChat(socket, { agentId, message }) {
@@ -54,7 +84,9 @@ async function handleChat(socket, { agentId, message }) {
   const text = String(message || '').trim();
   if (!text) return;
 
-  store.addMessage(agentId, 'user', text);
+  // [RIPROVA] rimanda lo stesso messaggio rimasto senza risposta: non salvarlo due volte.
+  const last = store.getHistory(agentId).at(-1);
+  if (!(last?.role === 'user' && last.content === text)) store.addMessage(agentId, 'user', text);
   setAgentState(agentId, 'thinking');
   broadcast({ type: 'chat:user', agentId, message: text });
 

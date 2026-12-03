@@ -107,13 +107,16 @@ export const store = {
   },
 };
 
-/** Assegna la prima scrivania libera (8 scrivanie: 4 colonne x 2 righe). */
+// Le scrivanie disegnate in public/js/office.js (DESKS): tenere allineati.
+export const MAX_DESKS = 4;
+
+/** Assegna la prima scrivania libera. */
 export function assignDesk(agents) {
   const used = new Set(agents.map((agent) => agent.desk));
-  for (let desk = 0; desk < 8; desk += 1) {
+  for (let desk = 0; desk < MAX_DESKS; desk += 1) {
     if (!used.has(desk)) return desk;
   }
-  return agents.length % 8;
+  return agents.length % MAX_DESKS;
 }
 
 export function newAgent(input) {

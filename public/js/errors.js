@@ -13,8 +13,10 @@ export function initErrors() {
   document.getElementById('btn-log').addEventListener('click', () => openLog());
 }
 
-export function showBanner(text, { onRetry = null } = {}) {
+export function showBanner(text, { onRetry = null, notice = false } = {}) {
   document.getElementById('banner-text').textContent = text;
+  // Rosso solo per gli errori: le notifiche usano l'accento.
+  document.getElementById('banner').classList.toggle('notice', notice);
   retryHandler = onRetry;
   document.getElementById('banner-retry').hidden = !onRetry;
   document.getElementById('banner').hidden = false;
@@ -28,12 +30,12 @@ export function hideBanner() {
 export async function openLog() {
   const list = document.getElementById('log-list');
   list.textContent = '[CARICAMENTO]';
-  showView('log');
+  showView('log', '[LOG ERRORI]');
   try {
     const { errors } = await api.errors();
     list.textContent = '';
     if (!errors.length) {
-      list.textContent = '[NESSUNO ERRORE]';
+      list.textContent = '[NESSUN ERRORE]';
       return;
     }
     for (const error of errors) {

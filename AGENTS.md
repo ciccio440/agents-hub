@@ -31,12 +31,12 @@ Hub personale per agenti IA: un "ufficio" in pixel art su canvas (160x120) con u
 - `bridge/realtime.js` — protocollo WS, broadcast, chat in streaming, notifica proattiva
 - `bridge/nim.js` — client NIM OpenAI-compatibile + tassonomia errori
 - `bridge/queue.js` — coda seriale (1 richiesta alla volta) + retry con backoff
-- `bridge/store.js` — persistenza JSON in `data/`, assegnazione scrivanie (`assignDesk`)
+- `bridge/store.js` — persistenza JSON in `data/`, assegnazione scrivanie (`assignDesk`, max `MAX_DESKS` = 4 agenti; oltre → 409)
 - `bridge/auth.js` — token + cookie di sessione stateless (HMAC)
 - `bridge/push.js` — Web Push (web-push) · `bridge/icons.js` — PNG generati nel codice
 - `bridge/claude.js` — placeholder Claude Code headless, disattivato (`CLAUDE_CODE_ENABLED=false`)
 - `bridge/voice.js` — solo hook STT/TTS (non implementati)
-- `public/js/office.js` — scena canvas e layout 4x2 scrivanie · `public/js/sprites.js` — pixel art e font
+- `public/js/office.js` — scena canvas isometrica, 4 scrivanie (`DESKS`, allineate a `MAX_DESKS`) · `public/js/sprites.js` — pixel art e font
 - `public/js/chat.js`, `agents.js`, `errors.js`, `push.js`, `voice.js`, `api.js`, `state.js`, `bus.js`, `app.js` — client
 
 ## Protocollo WebSocket (`/ws`, cookie di sessione obbligatorio)
@@ -49,10 +49,15 @@ Hub personale per agenti IA: un "ufficio" in pixel art su canvas (160x120) con u
 ## Modelli
 
 - Endpoint OpenAI-compatibile: `https://integrate.api.nvidia.com/v1`; chiave in `NVIDIA_API_KEY` (`.env`).
-- Modello di default `z-ai/glm-5.3-flash`; override per singolo agente con `NIM_MODEL` o col campo modello dell'agente (modificabile anche dalla chat).
-- `reasoning_effort: "low"` (accettati `low|high|max`).
+- Modello di default `nvidia/nemotron-3.5-bolt-e4b`; override per singolo agente con `NIM_MODEL` o col campo modello dell'agente (modificabile anche dalla chat).
+- **Elenco modelli reale**: `bridge/models.js` interroga `GET /v1/models` e classifica i modelli per capacità chat reale. L'elenco grezzo di NVIDIA contiene embedding, guard, encoder e modelli non allocati per l'account: vengono scartati. Ogni modello è marcato `verified` (testato), `flaky` (rotazione backend) o `candidate`, con il flag `slow` per quelli che impiegano decine di secondi.
+- Endpoint per il frontend: `GET /api/models` → `{models, default}`. Cache 5 minuti; `?refresh=1` forza la rilettura.
+- `reasoning_effort: "low"` (accettati `low|high|max`): inviato solo ai modelli che lo tollerano.
+- I modelli che emettono solo `reasoning_content` (Nemotron, Laguna) vengono letti come fallback: senza questo la chat resta muta.
+- Lo storico viene normalizzato (ruoli alternati): due `user` consecutivi non confondono il provider.
 - **Coda seriale**: mai più di una richiesta in contemporanea (`bridge/queue.js`).
-- Retry automatico **solo** su 429 e timeout: max 3 tentativi, backoff esponenziale (~1s, ~2s). 401/403 non si ritentano.
+- Retry automatico **solo** su 429, timeout e rotazione backend (404 "Function not found for account"): max 3 tentativi, backoff esponenziale (~1s, ~2s). 401/403 non si ritentano.
+- La rotazione backend di NVIDIA e' transitoria: lo stesso modello risponde 200 al tentativo successivo, quindi va ritentata.
 - Claude Code headless è un segnaposto isolato: non chiamarlo finché `CLAUDE_CODE_ENABLED` non è `true`.
 
 ## Errori, log, notifiche

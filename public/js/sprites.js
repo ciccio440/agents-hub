@@ -1,146 +1,186 @@
-// Pixel art: niente asset esterni. Tutto (sprite, font, palette) vive nel codice.
+// Pixel art isometrica: niente asset esterni. Sprite, toni e font vivono qui.
+// Convenzione colori sprite: A = accento chiaro (fronte), a = accento medio,
+// r = accento scuro (fianco in ombra), W = bianco (occhi), K = buio (pupille),
+// G = grigio (dettagli varianti).
 
 export const PALETTE = {
   bg: '#0A0A0A',
-  wall: '#0D0D0D',
-  floor: '#121212',
-  line: '#1E1E1E',
+  shadow: '#0D0D0D',
+  shadowSoft: '#101010',
+  lightPool: '#242424',
+  floorA: '#202020',
+  floorB: '#171717',
+  wallLeft: '#141414',
+  wallRight: '#1A1A1A',
+  wallEdge: '#2A2A2A',
   outline: '#2A2A2A',
   gray: '#3A3A3A',
   grayLight: '#6B6B6B',
   accent: '#D97757',
+  accentDark: '#A8563D',
+  accentDeep: '#7A3E2C',
   text: '#E8E6E3',
   error: '#FF3B30',
 };
 
 const CHAR_COLORS = {
-  K: PALETTE.outline,
+  A: PALETTE.accent,
+  a: PALETTE.accentDark,
+  r: PALETTE.accentDeep,
+  W: PALETTE.text,
+  K: PALETTE.bg,
   G: PALETTE.gray,
   L: PALETTE.grayLight,
-  A: PALETTE.accent,
-  W: PALETTE.text,
-  E: PALETTE.error,
 };
 
-// Omino base: 12x16 pixel.
-export const AGENT_BASE = [
-  '....KKKK....',
-  '...KAAAAK...',
-  '..KAAAAAAK..',
-  '..KAWAAWAK..',
-  '..KAWAAWAK..',
-  '..KAAAAAAK..',
-  '...KAAAAK...',
-  '....KKKK....',
-  '..K.KAAK.K..',
-  '.K..KAAK..K.',
-  '.K..KAAK..K.',
-  '.K..KAAK..K.',
+// Omino 12x16 in vista 3/4: fronte chiara, fianco destro in ombra.
+const BASE = [
+  '............',
   '.....AA.....',
-  '.....AA.....',
-  '....KAAK....',
-  '....KKKK....',
+  '.....aA.....',
+  '...AAAAAA...',
+  '..AAAAAAAr..',
+  '..AWWAWWAr..',
+  '..AWKAWKAr..',
+  '..AAAAAAAr..',
+  '...aaaaaa...',
+  '..AAAAAAAr..',
+  '.AAAAaaaar..',
+  '.AAAAaaaar..',
+  '.AAAAaaaar..',
+  '..AAAAAAr...',
+  '...AAA.AA...',
+  '..AAAA.AAA..',
 ];
 
-/** Varianti estetiche: ogni agente ha un dettaglio distinto. */
-export function agentMatrix(variant = 'antenna', state = 'idle') {
-  const rows = AGENT_BASE.map((row) => row.split(''));
-  if (variant === 'visor') {
-    rows[3] = '..KWWWWWWK..';
-    rows[4] = '..KWWWWWWK..';
-  }
-  if (state === 'listening') {
-    // Si gira verso l'utente: gli occhi scorrono a destra.
-    for (const index of [3, 4]) {
-      const row = rows[index];
-      row[3] = '.';
-      row[4] = 'A';
-      row[5] = 'W';
-      row[6] = 'A';
-      row[7] = 'W';
-      row[8] = '.';
-    }
-  }
-  if (state === 'alert') {
-    rows[2] = '..KAEAAAAK..';
+function withPixels(matrix, pixels) {
+  const rows = matrix.map((row) => row.split(''));
+  for (const [x, y, ch] of pixels) {
+    if (!rows[y] || x < 0 || x >= rows[y].length) continue;
+    rows[y][x] = ch;
   }
   return rows.map((row) => row.join(''));
 }
 
-// Font 3x5 pixel (maiuscole, cifre, simboli base).
-const FONT = {
-  A: '.#./#.#/###/#.#/#.#',
-  B: '##./#.#/##./#.#/##.',
-  C: '.##/#../#../#../.##',
-  D: '##./#.#/#.#/#.#/##.',
-  E: '###/#../##./#../###',
-  F: '###/#../##./#../#..',
-  G: '.##/#../#.#/#.#/.##',
-  H: '#.#/#.#/###/#.#/#.#',
-  I: '###/.#./.#./.#./###',
-  J: '..#/..#/..#/#.#/.#.',
-  K: '#.#/#.#/##./#.#/#.#',
-  L: '#../#../#../#../###',
-  M: '#.#/###/###/#.#/#.#',
-  N: '#.#/###/###/###/#.#',
-  O: '.#./#.#/#.#/#.#/.#.',
-  P: '##./#.#/##./#../#..',
-  Q: '.#./#.#/#.#/##./.##',
-  R: '##./#.#/##./#.#/#.#',
-  S: '.##/#../.#./..#/##.',
-  T: '###/.#./.#./.#./.#.',
-  U: '#.#/#.#/#.#/#.#/.#.',
-  V: '#.#/#.#/#.#/.#./.#.',
-  W: '#.#/#.#/###/###/#.#',
-  X: '#.#/#.#/.#./#.#/#.#',
-  Y: '#.#/#.#/.#./.#./.#.',
-  Z: '###/..#/.#./#../###',
-  0: '###/#.#/#.#/#.#/###',
-  1: '.#./##./.#./.#./###',
-  2: '##./..#/.#./#../###',
-  3: '##./..#/.#./..#/##.',
-  4: '#.#/#.#/###/..#/..#',
-  5: '###/#../##./..#/##.',
-  6: '.##/#../###/#.#/###',
-  7: '###/..#/..#/.#./.#.',
-  8: '.#./#.#/.#./#.#/.#.',
-  9: '###/#.#/###/..#/##.',
-  '-': '.../.../###/.../...',
-  '.': '.../.../.../.../.#.',
-  '_': '.../.../.../.../###',
-  '!': '.#./.#./.#./.../.#.',
-  '?': '.#./#.#/..#/.../.#.',
-  ':': '.../.#./.../.#./...',
-  '/': '..#/..#/.#./#../#..',
-  ' ': '.../.../.../.../...',
+function shiftHead(matrix, dx) {
+  const rows = matrix.map((row) => row.split(''));
+  for (let y = 3; y <= 7; y += 1) {
+    const row = rows[y];
+    if (dx > 0) {
+      row.pop();
+      row.unshift('.');
+    } else {
+      row.shift();
+      row.push('.');
+    }
+  }
+  return rows.map((row) => row.join(''));
+}
+
+/** Dettagli distintivi per agente: antenna, visiera, orecchie. */
+function applyVariant(matrix, variant) {
+  if (variant === 'visor') {
+    return matrix.map((row, y) => (y === 5 || y === 6 ? '..AWWWWWWr..' : row));
+  }
+  if (variant === 'ears') {
+    return matrix.map((row, y) => {
+      if (y === 4) return '.GAAAAAAArG.';
+      if (y === 5) return '.GAWWAWWArG.';
+      if (y === 6) return '.GAWKAWKArG.';
+      return row;
+    });
+  }
+  return matrix;
+}
+
+const IDLE = [
+  withPixels(BASE, [[4, 11, 'A'], [5, 11, 'A'], [4, 12, 'A'], [5, 12, 'A']]),
+  withPixels(BASE, [[4, 10, 'A'], [5, 10, 'A'], [4, 11, 'A'], [5, 11, 'A']]),
+];
+
+const LISTENING = [shiftHead(IDLE[0], 1), shiftHead(IDLE[1], 1)];
+
+const THINKING = [
+  withPixels(BASE, [[6, 6, 'r'], [7, 6, 'r'], [5, 7, 'r'], [6, 7, 'r'], [7, 7, 'r']]),
+  withPixels(BASE, [[6, 7, 'r'], [7, 7, 'r'], [5, 8, 'r'], [6, 8, 'r'], [7, 8, 'r']]),
+];
+
+const SPEAKING = [
+  withPixels(BASE, [[5, 7, 'K'], [6, 7, 'K']]),
+  withPixels(BASE, [[5, 7, 'K'], [6, 7, 'K'], [5, 8, 'K'], [6, 8, 'K']]),
+];
+
+const ALERT = [
+  withPixels(BASE, [
+    [4, 5, 'W'], [5, 5, 'W'], [6, 5, 'W'], [7, 5, 'W'],
+    [4, 6, 'K'], [5, 6, 'W'], [6, 6, 'W'], [7, 6, 'K'],
+  ]),
+];
+
+const WALKING = [
+  withPixels(BASE, [[3, 14, 'A'], [4, 14, 'A'], [8, 14, 'A'], [9, 14, 'A']]),
+  withPixels(BASE, [[4, 14, 'A'], [5, 14, 'A'], [7, 14, 'A'], [8, 14, 'A']]),
+];
+
+const FRAMES = {
+  idle: IDLE,
+  listening: LISTENING,
+  thinking: THINKING,
+  speaking: SPEAKING,
+  alert: ALERT,
+  walking: WALKING,
 };
 
-export function drawMatrix(ctx, matrix, x, y, { scale = 1, colors = CHAR_COLORS } = {}) {
+export function framesFor(variant, state) {
+  const list = FRAMES[state] || IDLE;
+  return list.map((frame) => applyVariant(frame, variant));
+}
+
+export function drawMatrix(ctx, matrix, x, y, { colors = CHAR_COLORS } = {}) {
   matrix.forEach((row, rowIndex) => {
-    row.split('').forEach((char, colIndex) => {
-      const color = colors[char];
-      if (!color) return;
+    for (let colIndex = 0; colIndex < row.length; colIndex += 1) {
+      const color = colors[row[colIndex]];
+      if (!color) continue;
       ctx.fillStyle = color;
-      ctx.fillRect(x + colIndex * scale, y + rowIndex * scale, scale, scale);
-    });
+      ctx.fillRect(x + colIndex, y + rowIndex, 1, 1);
+    }
   });
 }
 
-export function drawText(ctx, text, x, y, color = PALETTE.grayLight, scale = 1) {
+// Font 3x5 pixel (maiuscole, cifre, simboli base) per le etichette.
+const FONT = {
+  A: '.#./#.#/###/#.#/#.#', B: '##./#.#/##./#.#/##.', C: '.##/#../#../#../.##',
+  D: '##./#.#/#.#/#.#/##.', E: '###/#../##./#../###', F: '###/#../##./#../#..',
+  G: '.##/#../#.#/#.#/.##', H: '#.#/#.#/###/#.#/#.#', I: '###/.#./.#./.#./###',
+  J: '..#/..#/..#/#.#/.#.', K: '#.#/#.#/##./#.#/#.#', L: '#../#../#../#../###',
+  M: '#.#/###/###/#.#/#.#', N: '#.#/###/###/###/#.#', O: '.#./#.#/#.#/#.#/.#.',
+  P: '##./#.#/##./#../#..', Q: '.#./#.#/#.#/##./.##', R: '##./#.#/##./#.#/#.#',
+  S: '.##/#../.#./..#/##.', T: '###/.#./.#./.#./.#.', U: '#.#/#.#/#.#/#.#/.#.',
+  V: '#.#/#.#/#.#/.#./.#.', W: '#.#/#.#/###/###/#.#', X: '#.#/#.#/.#./#.#/#.#',
+  Y: '#.#/#.#/.#./.#./.#.', Z: '###/..#/.#./#../###', 0: '###/#.#/#.#/#.#/###',
+  1: '.#./##./.#./.#./###', 2: '##./..#/.#./#../###', 3: '##./..#/.#./..#/##.',
+  4: '#.#/#.#/###/..#/..#', 5: '###/#../##./..#/##.', 6: '.##/#../###/#.#/###',
+  7: '###/..#/..#/.#./.#.', 8: '.#./#.#/.#./#.#/.#.', 9: '###/#.#/###/..#/##.',
+  '-': '.../.../###/.../...', '.': '.../.../.../.../.#.', '_': '.../.../.../.../###',
+  '!': '.#./.#./.#./.../.#.', '?': '.#./#.#/..#/.../.#.', ':': '.../.#./.../.#./...',
+  '/': '..#/..#/.#./#../#..', '+': '.../.#./###/.#./...', ' ': '.../.../.../.../...',
+};
+
+export function drawText(ctx, text, x, y, color = PALETTE.grayLight) {
   let cursor = x;
   for (const char of String(text).toUpperCase()) {
     const glyph = FONT[char] || FONT[' '];
     ctx.fillStyle = color;
     glyph.split('/').forEach((row, rowIndex) => {
       row.split('').forEach((cell, colIndex) => {
-        if (cell === '#') ctx.fillRect(cursor + colIndex * scale, y + rowIndex * scale, scale, scale);
+        if (cell === '#') ctx.fillRect(cursor + colIndex, y + rowIndex, 1, 1);
       });
     });
-    cursor += 4 * scale;
+    cursor += 4;
   }
   return cursor;
 }
 
-export function textWidth(text, scale = 1) {
-  return String(text).length * 4 * scale;
+export function textWidth(text) {
+  return String(text).length * 4;
 }

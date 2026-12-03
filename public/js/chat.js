@@ -1,5 +1,6 @@
 import { api } from './api.js';
 import { state, agentById } from './state.js';
+import { setModelFor } from './models.js';
 
 let send = () => {};
 let currentAgentId = null;
@@ -14,12 +15,20 @@ function logElement() {
   return document.getElementById('chat-log');
 }
 
-export function showView(view) {
+export function showView(view, title) {
+  if (title) document.getElementById('sheet-title').textContent = title;
   for (const element of document.querySelectorAll('.view')) element.hidden = element.id !== `view-${view}`;
   document.getElementById('sheet').hidden = false;
 }
 
+/** Chat chiusa o cambiata: l'omino torna idle, a meno che stia ancora rispondendo. */
+function releaseAgent() {
+  if (!currentAgentId || pendingBubble || document.getElementById('view-chat').hidden) return;
+  send({ type: 'agent:state', agentId: currentAgentId, state: 'idle' });
+}
+
 export function closeSheet() {
+  releaseAgent();
   document.getElementById('sheet').hidden = true;
 }
 
@@ -32,13 +41,32 @@ function appendMessage(role, content) {
   return bubble;
 }
 
+/** Una risposta alla volta: finche' c'e' una bolla in attesa [INVIA] resta spento. */
+function setPending(bubble) {
+  pendingBubble = bubble;
+  if (bubble) bubble.classList.add('cursor');
+  document.querySelector('#chat-form button[type="submit"]').disabled = Boolean(bubble);
+}
+
+/** Chiude la bolla in attesa (errore o socket caduto); vuota diventa una nota. */
+function finishPending(note) {
+  if (!pendingBubble) return;
+  pendingBubble.classList.remove('cursor');
+  if (!pendingBubble.textContent || pendingBubble.dataset.notice) {
+    pendingBubble.textContent = note;
+    pendingBubble.classList.add('notice');
+  }
+  setPending(null);
+}
+
 export async function openChat(agentId) {
+  if (agentId !== currentAgentId && !document.getElementById('sheet').hidden) releaseAgent();
   currentAgentId = agentId;
   const agent = agentById(agentId);
-  pendingBubble = null;
+  setPending(null);
   document.getElementById('sheet-title').textContent = `[CHAT ${(agent?.name || 'AGENTE').toUpperCase()}]`;
   document.getElementById('chat-agent').textContent = agent?.role || 'senza ruolo';
-  document.getElementById('chat-model').value = agent?.model || state.model || '';
+  setModelFor('chat-model', agent?.model || state.model || '');
   showView('chat');
   const container = logElement();
   container.innerHTML = '';
@@ -49,31 +77,47 @@ export async function openChat(agentId) {
 
 export function sendMessage(text) {
   const message = String(text || '').trim();
-  if (!message || !currentAgentId) return;
+  if (!message || !currentAgentId || pendingBubble) return;
   appendMessage('user', message);
   lastMessage.set(currentAgentId, message);
-  pendingBubble = appendMessage('bot', '');
-  pendingBubble.classList.add('cursor');
+  setPending(appendMessage('bot', ''));
   send({ type: 'chat', agentId: currentAgentId, message });
 }
 
 export function handleDelta(agentId, delta) {
   if (agentId !== currentAgentId || !pendingBubble) return;
+  if (pendingBubble.dataset.notice) {
+    pendingBubble.textContent = '';
+    delete pendingBubble.dataset.notice;
+  }
   pendingBubble.textContent += delta;
   logElement().scrollTop = logElement().scrollHeight;
 }
 
 export function handleRetryNotice(agentId, attempt) {
   if (agentId !== currentAgentId) return;
-  if (pendingBubble) pendingBubble.textContent = '';
+  if (!pendingBubble) return;
+  // Il server ha fallito il tentativo `attempt`: ora parte il successivo (max 3).
+  pendingBubble.textContent = `[RIPROVO ${attempt + 1}/3]`;
+  pendingBubble.dataset.notice = '1';
+}
+
+export function handleError(agentId) {
+  if (agentId === currentAgentId) finishPending('[ERRORE: VEDI BANNER]');
+}
+
+/** Socket caduto: la risposta in corso e' persa lato client (resta nello storico del server). */
+export function abortPending() {
+  finishPending('[CONNESSIONE PERSA: RIAPRI LA CHAT]');
 }
 
 export function handleDone(agentId, message) {
   if (agentId !== currentAgentId) return;
   if (!pendingBubble) pendingBubble = appendMessage('bot', '');
   pendingBubble.classList.remove('cursor');
-  pendingBubble.textContent = message || pendingBubble.textContent;
-  pendingBubble = null;
+  pendingBubble.textContent = message || (pendingBubble.dataset.notice ? '' : pendingBubble.textContent);
+  delete pendingBubble.dataset.notice;
+  setPending(null);
   logElement().scrollTop = logElement().scrollHeight;
 }
 
@@ -85,9 +129,8 @@ export function currentAgent() {
 export async function retryLast(agentId) {
   const message = lastMessage.get(agentId);
   if (!message) return;
+  // openChat ricarica lo storico, che contiene gia' il messaggio rimasto senza risposta.
   await openChat(agentId);
-  appendMessage('user', message);
-  pendingBubble = appendMessage('bot', '');
-  pendingBubble.classList.add('cursor');
+  setPending(appendMessage('bot', ''));
   send({ type: 'chat', agentId, message });
 }

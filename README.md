@@ -31,7 +31,7 @@ Output atteso:
 ```
 [HUB] bridge in ascolto su http://localhost:8080
 [HUB] agenti: 0 · push: disattivata (VAPID mancanti)
-[HUB] nvidia api key: presente · modello: z-ai/glm-5.3-flash
+[HUB] nvidia api key: presente · modello: nvidia/nemotron-3.5-bolt-e4b
 ```
 
 Apri `http://localhost:8080`, inserisci il token, premi `[ENTRA]`.
@@ -55,6 +55,21 @@ tailscale serve status
 Apri l'URL HTTPS mostrato (es. `https://macchina.tailnet.ts.net`) dall'iPhone, accedi col token, installa la PWA.
 Il bridge resta su localhost: non è esposto su internet.
 
+## Scelta del modello
+
+In chat e in creazione agente c'è una select con i modelli NVIDIA **realmente disponibili** per la tua chiave.
+
+L'elenco non è scritto a mano: `bridge/models.js` chiama `GET /v1/models` di NVIDIA e scarta ciò che non può fare chat — embedding, guard di sicurezza, encoder vision-only, detector — più i modelli che per l'account rispondono 404 o vanno in timeout.
+
+Ogni voce è marcata secondo la sua affidabilità:
+
+- senza etichetta — verificato, testato con una chiamata reale
+- `· lento` — funziona, ma servono decine di secondi
+- `· instabile` — funziona a intermittenza, il backend ruota
+- `· non verificato` — candidato noto, non ancora testato
+
+La scelta vale per il singolo agente e viene salvata con lui.
+
 ## Claude Code headless (opzionale, disattivato)
 
 In `.env`:
@@ -68,7 +83,7 @@ Il modulo è isolato in `bridge/claude.js`; per ora è solo un segnaposto.
 ## Struttura
 
 ```
-bridge/   server.js realtime.js nim.js queue.js store.js auth.js push.js icons.js claude.js voice.js
+bridge/   server.js realtime.js nim.js models.js queue.js store.js auth.js push.js icons.js claude.js voice.js
 public/   index.html style.css manifest.webmanifest sw.js js/
 data/     agents.json history.json subscriptions.json errors.json  (generati, gitignored)
 ```
@@ -81,6 +96,7 @@ data/     agents.json history.json subscriptions.json errors.json  (generati, gi
 | POST | `/api/logout` | revoca il cookie |
 | GET | `/api/state` | agenti, ultimi errori, stato push |
 | POST | `/api/agents` | crea un agente `{name, role, tasks, model}` |
+| GET | `/api/models` | modelli NVIDIA disponibili per la chat (`?refresh=1` rilettura) |
 | GET | `/api/history?agent=<id>` | cronologia chat |
 | GET | `/api/errors` | log errori |
 | POST | `/api/push/subscribe` | salva la subscription Web Push |

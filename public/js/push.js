@@ -1,5 +1,6 @@
 import { api } from './api.js';
 import { state } from './state.js';
+import { showBanner } from './errors.js';
 
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -12,28 +13,34 @@ function setLabel(text) {
   document.getElementById('btn-push').textContent = text;
 }
 
-function isStandalone() {
-  return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-}
-
 export function initPush() {
   document.getElementById('btn-push').addEventListener('click', () => enableNotifications());
+  // Dopo un ricaricamento il tasto deve ricordare l'iscrizione gia' attiva.
+  if ('serviceWorker' in navigator && 'PushManager' in window) {
+    navigator.serviceWorker.ready
+      .then((registration) => registration.pushManager.getSubscription())
+      .then((subscription) => subscription && setLabel('[PUSH ON]'))
+      .catch(() => {});
+  }
 }
 
 export async function enableNotifications() {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     setLabel('[PUSH N/D]');
+    // Su iOS PushManager esiste solo nella PWA installata.
+    showBanner('[push] Notifiche disponibili solo dall’app installata: Condividi → Aggiungi alla schermata Home.', { notice: true });
     return;
   }
   if (!state.push.enabled || !state.push.publicKey) {
     setLabel('[PUSH OFF]');
+    showBanner('[push] Push disattivata sul bridge: mancano le chiavi VAPID in .env.', { notice: true });
     return;
   }
   try {
     const registration = await navigator.serviceWorker.ready;
     const permission = await Notification.requestPermission();
     if (permission !== 'granted') {
-      setLabel('[PUSH NEGATA]');
+      setLabel('[PUSH NO]');
       return;
     }
     const subscription = await registration.pushManager.subscribe({
@@ -42,9 +49,6 @@ export async function enableNotifications() {
     });
     await api.subscribePush(subscription.toJSON());
     setLabel('[PUSH ON]');
-    if (!isStandalone()) {
-      setLabel('[PUSH ON ·]');
-    }
   } catch {
     setLabel('[PUSH ERR]');
   }

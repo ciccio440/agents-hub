@@ -3,7 +3,7 @@
   color-scheme: dark;
   --bg: #0a0a0a;
   --surface: #0d0d0d;
-  --line: #1e1e1e;
+  --line: var(--gray1);
   --gray1: #2a2a2a;
   --gray2: #3a3a3a;
   --gray3: #6b6b6b;
@@ -36,31 +36,72 @@ body {
 
 button,
 input,
-textarea {
+textarea,
+select {
   font-family: inherit;
   font-size: 12px;
   letter-spacing: 0.08em;
   color: var(--text);
   background: transparent;
-  border: 1px solid var(--line);
+  border: 1px solid var(--gray2);
   border-radius: 0;
   padding: 7px 9px;
 }
 
-button {
-  cursor: pointer;
+/* iOS fa zoom su ogni campo sotto i 16px; bordo #6B6B6B = contrasto 3.7:1. */
+input,
+textarea,
+select {
+  font-size: 16px;
+  letter-spacing: 0.02em;
+  border-color: var(--gray3);
 }
 
-button:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+button {
+  cursor: pointer;
+  min-height: 44px; /* target minimo di tocco iOS */
+}
+
+button:disabled {
+  color: var(--gray3);
+  border-color: var(--gray1);
+  cursor: default;
+}
+
+@media (hover: hover) {
+  button:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
 }
 
 input:focus,
 textarea:focus,
+select:focus,
 button:focus {
   outline: 1px solid var(--accent);
   outline-offset: -1px;
+}
+
+/* Select dei modelli: sfondo scuro esplicito, niente tema chiaro del sistema. */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-color: var(--surface);
+  color: var(--accent);
+  padding-right: 22px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--gray3) 50%),
+    linear-gradient(135deg, var(--gray3) 50%, transparent 50%);
+  background-position: calc(100% - 12px) 50%, calc(100% - 7px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+}
+
+select option {
+  background-color: var(--surface);
+  color: var(--text);
+  letter-spacing: normal;
 }
 
 .app {
@@ -96,23 +137,34 @@ button:focus {
   gap: 6px;
 }
 
+.bar-actions button {
+  white-space: nowrap;
+  padding: 7px 8px;
+}
+
+/* Chat aperta: ufficio in alto, sopra il pannello. */
+.app:has(#sheet:not([hidden])) .stage {
+  justify-content: flex-start;
+}
+
 .stage {
   flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding: 16px 12px 84px;
+  padding: 10px 8px 64px;
 }
 
+/* Dimensione e scala intera le imposta public/js/office.js (canvas nativo + zoom intero). */
 #office {
-  width: 100%;
-  max-width: 480px;
+  width: auto;
+  max-width: none;
   height: auto;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   background: var(--bg);
-  border: 1px solid var(--line);
 }
 
 .status {
@@ -125,7 +177,7 @@ button:focus {
 
 .banner {
   position: fixed;
-  top: calc(env(safe-area-inset-top) + 46px);
+  top: calc(env(safe-area-inset-top) + 70px); /* sotto l'header (tasti da 44px) */
   left: 10px;
   right: 10px;
   display: flex;
@@ -137,6 +189,10 @@ button:focus {
   color: var(--text);
   font-size: 12px;
   z-index: 20;
+}
+
+.banner.notice {
+  border-color: var(--accent);
 }
 
 .banner span {
@@ -168,7 +224,7 @@ button:focus {
   left: 0;
   right: 0;
   bottom: 0;
-  max-height: 74dvh;
+  max-height: 58dvh;
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -206,18 +262,18 @@ button:focus {
   letter-spacing: 0.12em;
 }
 
-.model-input {
-  width: 170px;
-  max-width: 45%;
-  font-size: 11px;
-  padding: 4px 6px;
+.model-select {
+  flex: 1;
+  min-width: 0;
+  max-width: 70%;
+  padding: 4px 22px 4px 6px;
   color: var(--accent);
 }
 
 .chat-log {
   flex: 1;
   min-height: 120px;
-  max-height: 46dvh;
+  max-height: 34dvh;
   overflow-y: auto;
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
@@ -237,6 +293,12 @@ button:focus {
 
 .msg.user {
   border-left-color: var(--accent);
+}
+
+.msg.bot.notice {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.12em;
 }
 
 .msg.bot {
@@ -269,6 +331,10 @@ button:focus {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+#btn-fire {
+  margin-left: auto;
 }
 
 .note {
@@ -310,7 +376,7 @@ button:focus {
 
 .log-list {
   overflow-y: auto;
-  max-height: 54dvh;
+  max-height: 44dvh;
   font-size: 11px;
   color: var(--muted);
 }

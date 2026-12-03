@@ -25,6 +25,8 @@ export const api = {
   login: (token) => request('/api/login', { method: 'POST', body: { token } }),
   logout: () => request('/api/logout', { method: 'POST' }),
   createAgent: (agent) => request('/api/agents', { method: 'POST', body: agent }),
+  deleteAgent: (id) => request(`/api/agents/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  models: ({ refresh } = {}) => request(`/api/models${refresh ? '?refresh=1' : ''}`),
   history: (agentId) => request(`/api/history?agent=${encodeURIComponent(agentId)}`),
   errors: () => request('/api/errors'),
   subscribePush: (subscription) => request('/api/push/subscribe', { method: 'POST', body: subscription }),

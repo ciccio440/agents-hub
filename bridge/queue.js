@@ -21,9 +21,19 @@ export class SerialQueue {
 
 export const queue = new SerialQueue();
 
-/** Retry solo per errori recuperabili: 429 e timeout. Massimo 3 tentativi totali. */
+/**
+ * Retry solo per errori recuperabili: 429, timeout e rotazione dei backend
+ * NVIDIA (404 "Function not found for account"). Massimo 3 tentativi totali.
+ *
+ * 401/403 non si ritentano: la chiave e' sbagliata, riprovare non serve.
+ */
 export function isRetryable(error) {
-  return error?.kind === 'rate_limit' || error?.kind === 'timeout';
+  return (
+    error?.kind === 'rate_limit' ||
+    error?.kind === 'timeout' ||
+    // Rotazione backend: errore transitorio, non della richiesta.
+    (error?.kind === 'network' && /ruotando/i.test(String(error?.message || '')))
+  );
 }
 
 export async function withRetry(task, { attempts = 3, baseDelayMs = 1000, onRetry } = {}) {

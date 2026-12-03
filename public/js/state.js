@@ -1,8 +1,9 @@
-// Stato condiviso del client (agents, push, modello di default).
+// Stato condiviso del client (agents, push, modelli, modello di default).
 export const state = {
   agents: [],
   errors: [],
   push: { enabled: false, publicKey: '' },
+  models: [],
   model: '',
 };
 

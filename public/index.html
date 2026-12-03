@@ -26,7 +26,7 @@
       </header>
 
       <main class="stage">
-        <canvas id="office" width="160" height="120" aria-label="Ufficio"></canvas>
+        <canvas id="office" width="200" height="124" aria-label="Ufficio"></canvas>
         <div id="status" class="status">[BOOT]</div>
       </main>
 
@@ -47,7 +47,7 @@
         <div class="view" id="view-chat" hidden>
           <div class="chat-meta">
             <span id="chat-agent">[—]</span>
-            <input id="chat-model" class="model-input" type="text" placeholder="modello" autocomplete="off" spellcheck="false" />
+            <select id="chat-model" class="model-select" aria-label="Modello"></select>
           </div>
           <div id="chat-log" class="chat-log"></div>
           <form id="chat-form" class="chat-form">
@@ -55,8 +55,10 @@
             <button type="submit">[INVIA]</button>
           </form>
           <div class="row-actions">
-            <button id="btn-voice" type="button">[VOCE · STUB]</button>
-            <span id="voice-note" class="note"></span>
+            <!-- Voce: hook pronto in voice.js, nascosto finche' STT/TTS non esistono. -->
+            <button id="btn-voice" type="button" hidden>[VOCE]</button>
+            <span id="voice-note" class="note" hidden></span>
+            <button id="btn-fire" type="button">[LICENZIA]</button>
           </div>
         </div>
 
@@ -65,8 +67,9 @@
             <label>[NOME]<input id="create-name" type="text" maxlength="24" required /></label>
             <label>[RUOLO]<input id="create-role" type="text" maxlength="80" placeholder="es. revisore codice" /></label>
             <label>[COMPITI]<textarea id="create-tasks" maxlength="400" rows="3" placeholder="cosa deve fare"></textarea></label>
-            <label>[MODELLO]<input id="create-model" type="text" maxlength="80" /></label>
+            <label>[MODELLO]<select id="create-model" class="model-select"></select></label>
             <button type="submit">[CREA]</button>
+            <p id="create-error" class="error-text"></p>
           </form>
         </div>
 

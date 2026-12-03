@@ -1,4 +1,7 @@
-const CACHE = 'hub-v1';
+// Strategia: NETWORK-FIRST per i file dell'app. La cache serve solo come
+// fallback offline, così modifiche a JS/CSS/HTML si vedono subito al reload
+// (la cache-first causava file vecchi serviti per giorni).
+const CACHE = 'hub-v2';
 
 const SHELL = [
   '/',
@@ -43,32 +46,18 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put('/index.html', copy));
-          return response;
-        })
-        .catch(() => caches.match('/index.html')),
-    );
-    return;
-  }
+  const key = request.mode === 'navigate' ? '/index.html' : request;
 
   event.respondWith(
-    caches.match(request).then((cached) => {
-      const network = fetch(request)
-        .then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => cached);
-      return cached || network;
-    }),
+    fetch(request, { cache: 'no-store' })
+      .then((response) => {
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put(key, copy));
+        }
+        return response;
+      })
+      .catch(() => caches.match(key).then((cached) => cached || caches.match('/index.html'))),
   );
 });
 
